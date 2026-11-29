@@ -20,7 +20,7 @@ set -e
 #   /var/log/chain-build-<timestamp>.log, so the SSH session can be closed while
 #   long batches run. Check progress later with tail -f on that log.
 #   Each chain produces two dated .zip archives next to this script (or, when streamed, in
-#   the directory it was launched from): a CLI archive (daemon, CLI, tx tool) and a QT
+#   the directory it was launched from): a CLI archive (daemon, CLI, tx, wallet and util tools) and a QT
 #   archive (the Qt desktop wallet). The loose binaries are deleted once zipped, so the
 #   archives are the only artifacts left behind.
 #   On a Debian 12 x86_64 host ONLY, each chain is additionally cross-compiled to 64-bit
@@ -993,7 +993,9 @@ IMPSHIM
             echo "🛠️  Running configure for $BUILD_HOST (Qt GUI on, no bench/tests, reduced exports)..."
             # The Qt wallet is built from the static Qt in depends (built above without NO_QT=1),
             # so no Qt host packages are needed; libqrencode is auto-detected from depends too.
-            # Benches and tests are left out to speed up the build.
+            # Benches and tests are left out to speed up the build. lynx-wallet and lynx-util are
+            # on by default (--with-utils); they are requested explicitly anyway because they ship
+            # in the CLI archive, so a changed default must not silently drop them.
             # --enable-reduce-exports hides internal symbols (-fvisibility=hidden) to trim binary size.
             #
             # Linux targets link jemalloc statically in place of glibc malloc. The _pic archive
@@ -1034,7 +1036,7 @@ IMPSHIM
                 fi
             fi
             #CONFIG_SITE=$PWD/depends/$BUILD_HOST/share/config.site ./configure --with-gui=qt5 --enable-bench=no --enable-tests=no --enable-reduce-exports
-            CONFIG_SITE=$PWD/depends/$BUILD_HOST/share/config.site CFLAGS="-O2" CXXFLAGS="-O2" LIBS="$JEMALLOC_LIBS" ./configure --with-gui=qt5 --enable-bench=no --enable-tests=no --enable-reduce-exports $JEMALLOC_CONFIGURE_ARGS
+            CONFIG_SITE=$PWD/depends/$BUILD_HOST/share/config.site CFLAGS="-O2" CXXFLAGS="-O2" LIBS="$JEMALLOC_LIBS" ./configure --with-gui=qt5 --enable-bench=no --enable-tests=no --enable-reduce-exports --enable-util-wallet --enable-util-util $JEMALLOC_CONFIGURE_ARGS
 
         #else
             #echo "♻️  Reusing existing configure output (skipping ./configure)."
@@ -1050,8 +1052,9 @@ IMPSHIM
         # seconds and guarantees the shipped binaries match this run's configure. The linked files
         # are always the lynx* ones; autogen.sh's 'all:' rules then copy them to the ${BIN_BASE}*
         # names, so both sets go.
-        rm -f src/lynxd${EXEEXT} src/lynx-cli${EXEEXT} src/lynx-tx${EXEEXT} src/qt/lynx-qt${EXEEXT} \
-              "src/${BIN_BASE}d${EXEEXT}" "src/${BIN_BASE}-cli${EXEEXT}" "src/${BIN_BASE}-tx${EXEEXT}" "src/${BIN_BASE}-qt${EXEEXT}"
+        rm -f src/lynxd${EXEEXT} src/lynx-cli${EXEEXT} src/lynx-tx${EXEEXT} src/lynx-wallet${EXEEXT} src/lynx-util${EXEEXT} src/qt/lynx-qt${EXEEXT} \
+              "src/${BIN_BASE}d${EXEEXT}" "src/${BIN_BASE}-cli${EXEEXT}" "src/${BIN_BASE}-tx${EXEEXT}" \
+              "src/${BIN_BASE}-wallet${EXEEXT}" "src/${BIN_BASE}-util${EXEEXT}" "src/${BIN_BASE}-qt${EXEEXT}"
         command -v ccache >/dev/null 2>&1 && ccache -z >/dev/null 2>&1   # per-chain hit stats
         make -j"$MAKE_JOBS" NAME="$BIN_BASE" V=1
         if command -v ccache >/dev/null 2>&1; then
@@ -1059,7 +1062,7 @@ IMPSHIM
             ccache -s 2>/dev/null | grep -iE 'hits|misses|cache size' | sed 's/^/    /' || true
         fi
 
-        # Install the four binaries (daemon, CLI, tx tool, Qt wallet); they are stripped and
+        # Install the six binaries (daemon, CLI, tx, wallet and util tools, Qt wallet); they are stripped and
         # archived further below.
         local SRC_DIR="$WORKDIR/src"
 
@@ -1076,7 +1079,11 @@ IMPSHIM
         # chain, not a CLI-only success, so it is checked with the same loop as the rest.
         # $EXEEXT is "" on Linux and ".exe" on Windows, so this one list covers both targets.
         # These are the names autogen.sh's injected 'all:' rules produce from NAME=.
-        local BINARIES=("$SRC_DIR/${BIN_BASE}d${EXEEXT}" "$SRC_DIR/${BIN_BASE}-cli${EXEEXT}" "$SRC_DIR/${BIN_BASE}-tx${EXEEXT}" "$SRC_DIR/${BIN_BASE}-qt${EXEEXT}")
+        # ${BIN_BASE}-wallet is the offline wallet tool (create/info/dump/createfromdump/salvage on a
+        # wallet file, no running daemon needed); ${BIN_BASE}-util is the grind/PoW helper. Both are
+        # compiled with this chain's CURRENT_CHAIN, so they belong in each chain's own archive.
+        local BINARIES=("$SRC_DIR/${BIN_BASE}d${EXEEXT}" "$SRC_DIR/${BIN_BASE}-cli${EXEEXT}" "$SRC_DIR/${BIN_BASE}-tx${EXEEXT}"
+                        "$SRC_DIR/${BIN_BASE}-wallet${EXEEXT}" "$SRC_DIR/${BIN_BASE}-util${EXEEXT}" "$SRC_DIR/${BIN_BASE}-qt${EXEEXT}")
 
         # Ensure expected binaries exist before installing.
         for bin_path in "${BINARIES[@]}"; do
@@ -1098,7 +1105,7 @@ IMPSHIM
             echo "✅ jemalloc's malloc/free are exported by all binaries."
         fi
 
-        # Stage the four binaries next to the script so they can be stripped without
+        # Stage the six binaries next to the script so they can be stripped without
         # touching the build tree's copies (which keep their symbols for debugging). They
         # are deleted again once the archives are sealed — only the .zip files are meant to survive.
         mkdir -p "$OUTPUT_DIR"
@@ -1116,7 +1123,7 @@ IMPSHIM
         done
 
         # Build descriptive, space-free archive names, one per deliverable:
-        #   DATE.Blockchain.CLI.vVERSION.Distro.DistroVer.ARCH.zip   (daemon, CLI, tx tool)
+        #   DATE.Blockchain.CLI.vVERSION.Distro.DistroVer.ARCH.zip   (daemon, CLI, tx, wallet, util)
         #   DATE.Blockchain.QT.vVERSION.Distro.DistroVer.ARCH.zip    (Qt desktop wallet)
         local build_date
         build_date=$(date +%Y-%m-%d)
@@ -1141,7 +1148,8 @@ IMPSHIM
         # The Windows name intentionally has one segment fewer than the Linux name, because
         # the Windows release version is not a build axis — one .exe covers Windows 7 to 11.
         local archive_path="$OUTPUT_DIR/${build_date}.${BLOCKCHAIN}.CLI.${version}.${os_label}.${arch_label}.zip"
-        zip -q -j "$archive_path" "$OUTPUT_DIR/${BIN_BASE}d${EXEEXT}" "$OUTPUT_DIR/${BIN_BASE}-cli${EXEEXT}" "$OUTPUT_DIR/${BIN_BASE}-tx${EXEEXT}"
+        zip -q -j "$archive_path" "$OUTPUT_DIR/${BIN_BASE}d${EXEEXT}" "$OUTPUT_DIR/${BIN_BASE}-cli${EXEEXT}" "$OUTPUT_DIR/${BIN_BASE}-tx${EXEEXT}" \
+            "$OUTPUT_DIR/${BIN_BASE}-wallet${EXEEXT}" "$OUTPUT_DIR/${BIN_BASE}-util${EXEEXT}"
         echo "📦 Archived to $archive_path"
 
         # The Qt wallet ships in its own archive. Spark (contrib/installer/install.sh) only
@@ -1155,12 +1163,13 @@ IMPSHIM
         zip -q -j "$qt_archive_path" "$OUTPUT_DIR/${BIN_BASE}-qt${EXEEXT}"
         echo "📦 Archived to $qt_archive_path"
 
-        # Final cleanup: the archives now hold everything, so drop the four loose binaries
-        # rather than leaving four per chain lying around next to the .zip files. Done only
+        # Final cleanup: the archives now hold everything, so drop the six loose binaries
+        # rather than leaving six per chain lying around next to the .zip files. Done only
         # after both zips have returned successfully — under 'set -e' a failed zip aborts the
         # chain before this point, leaving the staged binaries in place to inspect.
-        rm -f "$OUTPUT_DIR/${BIN_BASE}d${EXEEXT}" "$OUTPUT_DIR/${BIN_BASE}-cli${EXEEXT}" "$OUTPUT_DIR/${BIN_BASE}-tx${EXEEXT}" "$OUTPUT_DIR/${BIN_BASE}-qt${EXEEXT}"
-        echo "🧹 Removed the loose ${BIN_BASE}d${EXEEXT} / ${BIN_BASE}-cli${EXEEXT} / ${BIN_BASE}-tx${EXEEXT} / ${BIN_BASE}-qt${EXEEXT} binaries; the .zip files are the deliverable."
+        rm -f "$OUTPUT_DIR/${BIN_BASE}d${EXEEXT}" "$OUTPUT_DIR/${BIN_BASE}-cli${EXEEXT}" "$OUTPUT_DIR/${BIN_BASE}-tx${EXEEXT}" \
+              "$OUTPUT_DIR/${BIN_BASE}-wallet${EXEEXT}" "$OUTPUT_DIR/${BIN_BASE}-util${EXEEXT}" "$OUTPUT_DIR/${BIN_BASE}-qt${EXEEXT}"
+        echo "🧹 Removed the loose ${BIN_BASE}d${EXEEXT} / ${BIN_BASE}-cli${EXEEXT} / ${BIN_BASE}-tx${EXEEXT} / ${BIN_BASE}-wallet${EXEEXT} / ${BIN_BASE}-util${EXEEXT} / ${BIN_BASE}-qt${EXEEXT} binaries; the .zip files are the deliverable."
     }
 
     # Targets to build for every selected chain. Linux is always first so that a Windows

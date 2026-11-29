@@ -43,10 +43,18 @@ ifeq ($(NAME),lynx)\n\tCPFLAGS := -n\nelse\n\tCPFLAGS :=\nendif\n' Makefile.in
 # successful multi-hour compile. Automake substitutes EXEEXT into every generated
 # Makefile.in including this one, and it is empty for every Linux host, so adding it
 # is a no-op for the native x86_64/armhf/aarch64 builds.
+#
+# lynx-wallet and lynx-util are gated the same way as the Qt line, mirroring the conditionals
+# that add them to bin_PROGRAMS in src/Makefile.am: lynx-wallet needs ENABLE_WALLET *and*
+# BUILD_BITCOIN_WALLET (the two prefixes concatenate, so either one being "#" comments the
+# line out), lynx-util needs BUILD_BITCOIN_UTIL. A --disable-wallet or --without-utils build
+# therefore skips the copy instead of failing on a binary it never linked.
 sed -i '/^all: all-recursive$/a\
 \tcp $(CPFLAGS) src/lynxd$(EXEEXT) src/$(NAME)d$(EXEEXT)\
 \tcp $(CPFLAGS) src/lynx-cli$(EXEEXT) src/$(NAME)-cli$(EXEEXT)\
 \tcp $(CPFLAGS) src/lynx-tx$(EXEEXT) src/$(NAME)-tx$(EXEEXT)\
+@ENABLE_WALLET_TRUE@@BUILD_BITCOIN_WALLET_TRUE@\tcp $(CPFLAGS) src/lynx-wallet$(EXEEXT) src/$(NAME)-wallet$(EXEEXT)\
+@BUILD_BITCOIN_UTIL_TRUE@\tcp $(CPFLAGS) src/lynx-util$(EXEEXT) src/$(NAME)-util$(EXEEXT)\
 @ENABLE_QT_TRUE@\tcp -f src/qt/lynx-qt$(EXEEXT) src/$(NAME)-qt$(EXEEXT)' Makefile.in
 
 sed -i '1i\

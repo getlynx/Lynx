@@ -71,6 +71,11 @@ effective_chain="$(echo "$chain_lower" | sed 's/./\U&/')"
 daemon_name="${chain_lower}d"
 cli_name="${chain_lower}-cli"
 tx_name="${chain_lower}-tx"
+# Offline wallet tool and util helper. Optional in the release archive: compile.sh
+# only started packing them into the CLI zip on 2026-11-29, so earlier releases ship
+# without them (see getCompatibleBinary).
+wallet_name="${chain_lower}-wallet"
+util_name="${chain_lower}-util"
 service_name="${chain_lower}.service"
 conf_name="${chain_lower}.conf"
 
@@ -2299,8 +2304,22 @@ getCompatibleBinary() {
         rm -f "$archive"
         return 1
     fi
+    # The wallet and util tools are extracted only when the archive has them, so
+    # releases published before compile.sh packed them still install. A tool missing
+    # from this archive also has any earlier copy removed: these binaries are built
+    # for one release, and a leftover from another (after a rollback to an older
+    # release, say) should not sit next to a daemon it was not built with.
+    local optional_bins=() bin
+    for bin in "$wallet_name" "$util_name"; do
+        if unzip -l "$archive" "$bin" >/dev/null 2>&1; then
+            optional_bins+=("$bin")
+        elif [ -e "/usr/local/bin/$bin" ]; then
+            log "$filename has no $bin; removing the copy left in /usr/local/bin by an earlier release."
+            rm -f "/usr/local/bin/$bin"
+        fi
+    done
     log "Extracting binaries to /usr/local/bin..."
-    if ! unzip -o "$archive" "$daemon_name" "$cli_name" "$tx_name" -d /usr/local/bin >/dev/null 2>&1; then
+    if ! unzip -o "$archive" "$daemon_name" "$cli_name" "$tx_name" "${optional_bins[@]}" -d /usr/local/bin >/dev/null 2>&1; then
         log "Failed to extract binaries from $filename"
         rm -f "$archive"
         return 1
@@ -2308,7 +2327,7 @@ getCompatibleBinary() {
     log "Cleaning up downloaded archive..."
     rm -f "$archive"
     log "Setting permissions for binaries..."
-    if ! chmod 755 "/usr/local/bin/$daemon_name" "/usr/local/bin/$cli_name" "/usr/local/bin/$tx_name"; then
+    if ! chmod 755 "/usr/local/bin/$daemon_name" "/usr/local/bin/$cli_name" "/usr/local/bin/$tx_name" "${optional_bins[@]/#//usr/local/bin/}"; then
         log "Failed to set permissions on extracted binaries"
         return 1
     fi
