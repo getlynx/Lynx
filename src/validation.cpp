@@ -2217,10 +2217,22 @@ public:
 
     bool Condition(const CBlockIndex* pindex, const Consensus::Params& params) const override
     {
-        return pindex->nHeight >= params.MinBIP9WarningHeight &&
-               ((pindex->nVersion & VERSIONBITS_TOP_MASK) == VERSIONBITS_TOP_BITS) &&
-               ((pindex->nVersion >> m_bit) & 1) != 0 &&
-               ((m_chainman.m_versionbitscache.ComputeBlockVersion(pindex->pprev, params) >> m_bit) & 1) == 0;
+        if (!(pindex->nHeight >= params.MinBIP9WarningHeight &&
+              ((pindex->nVersion & VERSIONBITS_TOP_MASK) == VERSIONBITS_TOP_BITS) &&
+              ((pindex->nVersion >> m_bit) & 1) != 0)) {
+            return false;
+        }
+        // Pre-transition legacy digitalcoin blocks carried their own soft-fork bits
+        // (CSV=bit2, DIP0001=bit3, and others) under a deployment map bidha does not
+        // model. Below the transition, judge a signalled bit against the legacy
+        // known-bits mask rather than the post-transition ComputeBlockVersion, so a
+        // bit that was a legitimate legacy rule is not reported as an unknown one.
+        if (std::string(CURRENT_CHAIN) == "digitalcoin" && pindex->nHeight <= params.lastPoWBlock) {
+            constexpr uint32_t LEGACY_KNOWN_VERSIONBITS =
+                (1u << 0) | (1u << 2) | (1u << 3) | (1u << 28);
+            return ((LEGACY_KNOWN_VERSIONBITS >> m_bit) & 1) == 0;
+        }
+        return ((m_chainman.m_versionbitscache.ComputeBlockVersion(pindex->pprev, params) >> m_bit) & 1) == 0;
     }
 };
 
