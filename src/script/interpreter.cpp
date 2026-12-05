@@ -1326,7 +1326,7 @@ public:
         // infiniloop serializes the transaction nTime right after nVersion and includes it in the
         // signature hash; bidha must match or its signatures fail to verify on the legacy network
         // (peers reject with DoS-100 and disconnect on receipt).
-        if (std::string(CURRENT_CHAIN) == "infiniloop" && g_currentValidatingBlockHeight <= g_infiniloopTransitionHeight)
+        if ((std::string(CURRENT_CHAIN) == "infiniloop" || std::string(CURRENT_CHAIN) == "artbyte") && g_currentValidatingBlockHeight <= g_infiniloopTransitionHeight)
             ::Serialize(s, txTo.nTime);
         // Serialize vin
         unsigned int nInputs = fAnyoneCanPay ? 1 : txTo.vin.size();

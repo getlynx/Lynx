@@ -2766,7 +2766,7 @@ LogPrint (BCLog::STORAGE, "is_opreturn_an_authdata from validation.cpp \n");
     if (block.IsProofOfWork()) {
 	CAmount blockReward = nFees + GetBlockSubsidy(pindex->nHeight, params.GetConsensus(), pindex->pprev->GetBlockHash());
 	if (block.vtx[0]->GetValueOut() > blockReward) {
-		if (std::string(CURRENT_CHAIN) != "digitalcoin" && pindex->nHeight > params.GetConsensus().HardFork2Height) {
+		if (std::string(CURRENT_CHAIN) != "digitalcoin" && std::string(CURRENT_CHAIN) != "artbyte" && pindex->nHeight > params.GetConsensus().HardFork2Height) {
 			LogPrintf("ERROR: ConnectBlock(): coinbase pays too much (actual=%d vs limit=%d)\n", block.vtx[0]->GetValueOut(), blockReward);
 			return state.Invalid(BlockValidationResult::BLOCK_CONSENSUS, "bad-cb-amount");
 		}
@@ -4630,7 +4630,7 @@ static bool ContextualCheckBlockHeader(const CBlockHeader& block, BlockValidatio
     // Check proof of work
     const Consensus::Params& consensusParams = chainman.GetConsensus();
     bool checkTarget = nHeight >= consensusParams.HardFork3Height + 5; // few blocks extra to clear the window
-    if ((std::string(CURRENT_CHAIN) != "digitalcoin" || nHeight > consensusParams.lastPoWBlock) && !consensusParams.IsLegacyInfiniloopBlock(nHeight) && checkTarget && (block.nBits != GetNextWorkRequired(pindexPrev, &block, consensusParams)))
+    if ((std::string(CURRENT_CHAIN) != "digitalcoin" || nHeight > consensusParams.lastPoWBlock) && (std::string(CURRENT_CHAIN) != "artbyte" || nHeight > consensusParams.lastPoWBlock) && !consensusParams.IsLegacyInfiniloopBlock(nHeight) && checkTarget && (block.nBits != GetNextWorkRequired(pindexPrev, &block, consensusParams)))
         return state.Invalid(BlockValidationResult::BLOCK_INVALID_HEADER, "bad-diffbits", "incorrect proof of work");
 
     // Check against checkpoints

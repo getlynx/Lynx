@@ -318,6 +318,32 @@ static void LoadHardcodedChainSpecs(ChainSpec& spec)
     spec.checkpointHash["digitalcoin"]     = "0x5e039e1ca1dbf128973bf6cff98169e40a1b194c3b91463ab74956f413b2f9c8";
     spec.blockreward["digitalcoin"]        = 1.75;
 
+    spec.coinSymbol["artbyte"]             = "ABY";
+    spec.displayName["artbyte"]            = "ArtByte";
+    spec.psztimestamp["artbyte"]           = "Continuing rich tradition with a more secure and sustainable PoW (Scrypt) / PoS implementation of a cryptocurrency legend - Artbyte! From Bitcointalk: 'ArtByte (formerly AppleByte) launched in New York City on May 1, 2014!' -- The best is yet to come...";
+    spec.nonce["artbyte"]                  = 628577;
+    spec.genesishash["artbyte"]            = "0x000002800739840e434b5d61dc3ba4c5f5d9525d7799ce92b63e16a04967aed3";
+    spec.genesismerkleroot["artbyte"]      = "0x2ff457b8daa25844baa23572c0d5c48e3ff5b19a36822eead99c7921a1793098";
+    spec.nDefaultPort["artbyte"]           = 9261;
+    spec.nRPCPort["artbyte"]               = 9262;
+    spec.nOnionPort["artbyte"]             = 9263;
+    spec.pubkeyPrefix["artbyte"]           = 28;
+    spec.scriptPrefix["artbyte"]           = 85;
+    spec.secretPrefix["artbyte"]           = 153;
+    spec.pchMessageStart["artbyte"][0]     = 0x75;
+    spec.pchMessageStart["artbyte"][1]     = 0x37;
+    spec.pchMessageStart["artbyte"][2]     = 0x24;
+    spec.pchMessageStart["artbyte"][3]     = 0x02;
+    spec.timestamp["artbyte"]              = 1643306490;
+    spec.txDataTime["artbyte"]             = 0;          // TODO artbyte: fill from getchaintxstats on a synced node
+    spec.txDataCount["artbyte"]            = 0;          // TODO artbyte: fill from getchaintxstats on a synced node
+    spec.txDataRate["artbyte"]             = 0.000000;   // TODO artbyte: fill from getchaintxstats on a synced node
+    spec.uuidlastblock["artbyte"]          = 0;          // TODO artbyte: set the UUID-block start height
+    spec.initauthuser["artbyte"]           = "";         // TODO artbyte: skeleton-key pubkey hash (dumpprivkey 1)
+    spec.checkpointHeight["artbyte"]       = 0;
+    spec.checkpointHash["artbyte"]         = "0x000002800739840e434b5d61dc3ba4c5f5d9525d7799ce92b63e16a04967aed3";
+    spec.blockreward["artbyte"]            = 0.025;
+
     spec.coinSymbol["enceladus"]            = "ENCE";
     spec.psztimestamp["enceladus"]          = "Every interaction feeds machine learning.";
     spec.nonce["enceladus"]                 = 637913;
@@ -837,6 +863,14 @@ public:
             // coinstakes; activate segwit at current-tip+1 (NOT the transition 8725000,
             // which would force -reindex of the already-validated witness-free tail).
             consensus.SegwitHeight = 8725643;
+        } else if (std::string(CURRENT_CHAIN) == "artbyte") {
+            // artbyte: imposed future cutover placeholder above the live tip; set to the
+            // true cutover at Gate 8. Its own nLastPOWBlock is 9999999999999999 (perpetual
+            // hybrid), so there is no legacy last-PoW to copy. [TODO artbyte]
+            consensus.lastPoWBlock = 10000000;
+            consensus.infiniloopTransitionHeight = 10000000;
+            extern int g_infiniloopTransitionHeight;
+            g_infiniloopTransitionHeight = consensus.infiniloopTransitionHeight;
         } else {
             consensus.lastPoWBlock = 1500;
             consensus.powLimit = uint256S("7fffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff");
@@ -966,6 +1000,29 @@ public:
             genesis.nVersion = 1;
             genesis.nTime    = spec.timestamp[CURRENT_CHAIN];
             genesis.nBits    = 0x1e0ffff0;
+            genesis.nNonce   = spec.nonce[CURRENT_CHAIN];
+            genesis.hashPrevBlock.SetNull();
+            genesis.vtx.push_back(MakeTransactionRef(std::move(txNew)));
+            genesis.hashMerkleRoot = BlockMerkleRoot(genesis);
+        } else if (std::string(CURRENT_CHAIN) == "artbyte") {
+            // artbyte (ArtByte, ABY) — PPCoin-lineage scrypt PoW+PoS. Identical genesis
+            // coinbase shape to infiniloop (confirmed by the standalone genesis miner):
+            // nVersion=1, nTime=<spec>, scriptSig = CScript() << 0 << 42 << pszTimestamp,
+            // vout[0] empty, nLockTime=0, nBits=0x1e0fffff, scrypt GetHash (v<=6).
+            const char* psz = spec.psztimestamp[CURRENT_CHAIN].c_str();
+            CMutableTransaction txNew;
+            txNew.nVersion = 1;
+            txNew.nTime    = spec.timestamp[CURRENT_CHAIN];
+            txNew.vin.resize(1);
+            txNew.vin[0].scriptSig = CScript() << 0 << CScriptNum(42)
+                << std::vector<unsigned char>((const unsigned char*)psz, (const unsigned char*)psz + strlen(psz));
+            txNew.vout.resize(1);
+            txNew.vout[0].nValue = 0;
+            txNew.nLockTime = 0;
+            genesis = CBlock();
+            genesis.nVersion = 1;
+            genesis.nTime    = spec.timestamp[CURRENT_CHAIN];
+            genesis.nBits    = 0x1e0fffff;
             genesis.nNonce   = spec.nonce[CURRENT_CHAIN];
             genesis.hashPrevBlock.SetNull();
             genesis.vtx.push_back(MakeTransactionRef(std::move(txNew)));
@@ -1144,7 +1201,7 @@ public:
             // genesis = CreateGenesisBlock(spec.timestamp[CURRENT_CHAIN], spec.nonce, 0x1e0ffff0, 1, 88 * COIN);
             genesis = CreateGenesisBlock(spec.timestamp[CURRENT_CHAIN], spec.nonce[CURRENT_CHAIN], 0x1e0ffff0, 1, 88 * COIN);
             consensus.hashGenesisBlock = genesis.GetHash();
-            if (std::string(CURRENT_CHAIN) != "infiniloop" && std::string(CURRENT_CHAIN) != "digitalcoin") {
+            if (std::string(CURRENT_CHAIN) != "infiniloop" && std::string(CURRENT_CHAIN) != "digitalcoin" && std::string(CURRENT_CHAIN) != "artbyte") {
                 // infiniloop is mainnet-only; skip asserts in unused testnet/signet/regtest constructors.
                 // assert(consensus.hashGenesisBlock == uint256S(spec.genesishash));
                 assert(consensus.hashGenesisBlock == uint256S(spec.genesishash[CURRENT_CHAIN]));
@@ -1305,7 +1362,7 @@ public:
             // genesis = CreateGenesisBlock(spec.timestamp[CURRENT_CHAIN], spec.nonce, 0x1e0ffff0, 1, 88 * COIN);
             genesis = CreateGenesisBlock(spec.timestamp[CURRENT_CHAIN], spec.nonce[CURRENT_CHAIN], 0x1e0ffff0, 1, 88 * COIN);
             consensus.hashGenesisBlock = genesis.GetHash();
-            if (std::string(CURRENT_CHAIN) != "infiniloop" && std::string(CURRENT_CHAIN) != "digitalcoin") {
+            if (std::string(CURRENT_CHAIN) != "infiniloop" && std::string(CURRENT_CHAIN) != "digitalcoin" && std::string(CURRENT_CHAIN) != "artbyte") {
                 // infiniloop is mainnet-only; skip asserts in unused testnet/signet/regtest constructors.
                 // assert(consensus.hashGenesisBlock == uint256S(spec.genesishash));
                 assert(consensus.hashGenesisBlock == uint256S(spec.genesishash[CURRENT_CHAIN]));
@@ -1440,7 +1497,7 @@ public:
         } else {
             genesis = CreateGenesisBlock(spec.timestamp[CURRENT_CHAIN], spec.nonce[CURRENT_CHAIN], 0x1e0ffff0, 1, 88 * COIN);
             consensus.hashGenesisBlock = genesis.GetHash();
-            if (std::string(CURRENT_CHAIN) != "infiniloop") {
+            if (std::string(CURRENT_CHAIN) != "infiniloop" && std::string(CURRENT_CHAIN) != "artbyte") {
                 assert(consensus.hashGenesisBlock == uint256S(spec.genesishash[CURRENT_CHAIN]));
                 assert(genesis.hashMerkleRoot == uint256S(spec.genesismerkleroot[CURRENT_CHAIN]));
             }
