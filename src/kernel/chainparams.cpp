@@ -342,7 +342,7 @@ static void LoadHardcodedChainSpecs(ChainSpec& spec)
     spec.initauthuser["artbyte"]           = "";         // TODO artbyte: skeleton-key pubkey hash (dumpprivkey 1)
     spec.checkpointHeight["artbyte"]       = 0;
     spec.checkpointHash["artbyte"]         = "0x000002800739840e434b5d61dc3ba4c5f5d9525d7799ce92b63e16a04967aed3";
-    spec.blockreward["artbyte"]            = 0.025;
+    spec.blockreward["artbyte"]            = 1;
 
     spec.coinSymbol["enceladus"]            = "ENCE";
     spec.psztimestamp["enceladus"]          = "Every interaction feeds machine learning.";
@@ -867,10 +867,16 @@ public:
             // artbyte: imposed future cutover placeholder above the live tip; set to the
             // true cutover at Gate 8. Its own nLastPOWBlock is 9999999999999999 (perpetual
             // hybrid), so there is no legacy last-PoW to copy. [TODO artbyte]
-            consensus.lastPoWBlock = 10000000;
-            consensus.infiniloopTransitionHeight = 10000000;
+            consensus.lastPoWBlock = 4466050;
+            consensus.infiniloopTransitionHeight = 4466050;
             extern int g_infiniloopTransitionHeight;
             g_infiniloopTransitionHeight = consensus.infiniloopTransitionHeight;
+            // Above the transition bidha mints Lynx-native PoS blocks with witness
+            // coinstakes, but the legacy artbyte net never signalled segwit, so the
+            // default BIP9 path would never activate it and the first witness coinstake
+            // would freeze one below the transition. Bury segwit at transition+1 (the
+            // first bidha block); tracks the transition when it is reset at Gate 8.
+            consensus.SegwitHeight = consensus.infiniloopTransitionHeight + 1;
         } else {
             consensus.lastPoWBlock = 1500;
             consensus.powLimit = uint256S("7fffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff");

@@ -4630,7 +4630,7 @@ static bool ContextualCheckBlockHeader(const CBlockHeader& block, BlockValidatio
     // Check proof of work
     const Consensus::Params& consensusParams = chainman.GetConsensus();
     bool checkTarget = nHeight >= consensusParams.HardFork3Height + 5; // few blocks extra to clear the window
-    if ((std::string(CURRENT_CHAIN) != "digitalcoin" || nHeight > consensusParams.lastPoWBlock) && (std::string(CURRENT_CHAIN) != "artbyte" || nHeight > consensusParams.lastPoWBlock) && !consensusParams.IsLegacyInfiniloopBlock(nHeight) && checkTarget && (block.nBits != GetNextWorkRequired(pindexPrev, &block, consensusParams)))
+    if ((std::string(CURRENT_CHAIN) != "digitalcoin" || nHeight > consensusParams.lastPoWBlock) && (std::string(CURRENT_CHAIN) != "artbyte") && !consensusParams.IsLegacyInfiniloopBlock(nHeight) && checkTarget && (block.nBits != GetNextWorkRequired(pindexPrev, &block, consensusParams)))
         return state.Invalid(BlockValidationResult::BLOCK_INVALID_HEADER, "bad-diffbits", "incorrect proof of work");
 
     // Check against checkpoints
