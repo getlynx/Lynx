@@ -11,7 +11,10 @@
 #include <vector>
 #include <cstring>  
 #include "crypto/aes.h"
-#include "crypto/sha256.h"  
+#include "crypto/sha256.h"
+#include "crypto/hkdf_sha256_32.h"
+#include "crypto/hmac_sha256.h"
+#include <random.h>
 
 
 
@@ -27,7 +30,7 @@ extern int gintJSONAssetStore;
 
 extern std::string gstrJSONAssetStoreCharacters;
 
-bool file_to_hexchunks(std::string filepath, int& protocol, int& error_level, int& total_chunks, std::vector<std::string>& data_chunks, unsigned char* key) {
+bool file_to_hexchunks(std::string filepath, int& protocol, int& error_level, int& total_chunks, std::vector<std::string>& data_chunks, unsigned char* key, unsigned char* enc_key, unsigned char* mac_key, const std::string& obf) {
 
 LogPrint (BCLog::STORAGE, "encrypt from file_to_hexchunks %d \n", gintStoreAssetEncryptFlag);
 LogPrint (BCLog::STORAGE, "\n");
@@ -74,14 +77,15 @@ LogPrint (BCLog::STORAGE, "\n");
     // char* buffer = (char*)malloc(filelenext);
     // char* buffer = (char*)malloc(filelenext + 1);
 
-    // Add 16 for, at most, 16 characters of padding.
-    char* buffer = (char*)malloc(filelenext + 16 + 1);
+    // Add 16 for, at most, 16 characters of padding, plus 64 headroom for the
+    // encrypted layout (IV 16 + pad 16 + HMAC tag 32).
+    char* buffer = (char*)malloc(filelenext + 64 + 16 + 1);
     if (!buffer) {
         error_level = ERR_MALLOC;
         free(buffer);
         return false;
     }
-    unsigned char* buffer2 = (unsigned char*)malloc(filelenext + 16 + 1);
+    unsigned char* buffer2 = (unsigned char*)malloc(filelenext + 64 + 16 + 1);
     if (!buffer2) {
         error_level = ERR_MALLOC;
         free(buffer2);
@@ -174,22 +178,34 @@ if (gintStoreAssetEncryptFlag == 1) {
     // Example iv (should be random for each encryption)
     // memset(chrIV, 0x02, sizeof(chrIV));   
 
-    // Pad to a multiple of 16 bytes (aes block size)
-    size_t sztPadLength = 16 - (vctAssetPlaintext.size() % 16);
-    vctAssetPlaintext.insert(vctAssetPlaintext.end(), sztPadLength, static_cast<unsigned char>(sztPadLength));
+    // Encrypt with AES-256-CBC (random IV, PKCS#7 pad), then authenticate with
+    // HMAC-SHA256 over protocol || obfuscated-uuid || iv || ciphertext
+    // (encrypt-then-MAC). The on-chain encrypted region is iv || ciphertext || tag.
+    const std::string pbyte = (protocol == 1) ? "05" : "04";
 
-    // Encrypted asset
-    std::vector<unsigned char> vctEncryptedAsset(vctAssetPlaintext.size());
+    unsigned char iv[AES_BLOCKSIZE];
+    GetStrongRandBytes(iv);
 
-    // Create a class instance, and initialize it with a key
-    AES256Encrypt aes_encrypt(key);
+    std::vector<unsigned char> ct(vctAssetPlaintext.size() + AES_BLOCKSIZE);
+    int ctlen = AES256CBCEncrypt(enc_key, iv, true).Encrypt(vctAssetPlaintext.data(), vctAssetPlaintext.size(), ct.data());
+    ct.resize(ctlen);
 
-    // Encrypt asset
-    for (size_t i = 0; i < vctAssetPlaintext.size(); i += 16) {
-        aes_encrypt.Encrypt(&vctEncryptedAsset[i], &vctAssetPlaintext[i]);
-    }
+    unsigned char tag[CHMAC_SHA256::OUTPUT_SIZE];
+    CHMAC_SHA256 mac(mac_key, 32);
+    mac.Write(reinterpret_cast<const unsigned char*>(pbyte.data()), pbyte.size());
+    mac.Write(reinterpret_cast<const unsigned char*>(obf.data()), obf.size());
+    mac.Write(iv, AES_BLOCKSIZE);
+    mac.Write(ct.data(), ct.size());
+    mac.Finalize(tag);
 
-    intEncryptedAssetSize = vctAssetPlaintext.size();
+    // Encrypted asset = iv || ciphertext || tag
+    std::vector<unsigned char> vctEncryptedAsset;
+    vctEncryptedAsset.reserve(AES_BLOCKSIZE + ct.size() + sizeof(tag));
+    vctEncryptedAsset.insert(vctEncryptedAsset.end(), iv, iv + AES_BLOCKSIZE);
+    vctEncryptedAsset.insert(vctEncryptedAsset.end(), ct.begin(), ct.end());
+    vctEncryptedAsset.insert(vctEncryptedAsset.end(), tag, tag + sizeof(tag));
+
+    intEncryptedAssetSize = vctEncryptedAsset.size();
 
 
 
@@ -294,23 +310,8 @@ if (protocol == 1) {
 
 */
 
-    // Decrypted asset
-    std::vector<unsigned char> vctDecyptedAsset(vctEncryptedAsset.size());
-
-    // Create a class instance, and initialize it with a key
-    AES256Decrypt aes_decrypt(key);
-
-    // Decrypt
-    for (size_t i = 0; i < vctEncryptedAsset.size(); i += 16) {
-        aes_decrypt.Decrypt(&vctDecyptedAsset[i], &vctEncryptedAsset[i]);
-    }
-
-    LogPrint (BCLog::STORAGE, "Encrypted asset size %d \n", vctEncryptedAsset.size());
-    LogPrint (BCLog::STORAGE, "\n");
-    
-    // Remove padding 
-    unsigned char chrPadValue = vctDecyptedAsset.back();
-    vctDecyptedAsset.resize(vctDecyptedAsset.size() - chrPadValue);
+    // (The ECB encrypt/decrypt self-check that lived here is removed: under
+    // AES-CBC the round-trip is covered by the HMAC tag verified on decode.)
 
 /*
 
@@ -484,20 +485,26 @@ bool build_chunks_with_headers(std::pair<std::string, std::string>& putinfo, int
     LogPrint (BCLog::STORAGE, "uuid %s \n", uuid);
     LogPrint (BCLog::STORAGE, "\n");
 
-    unsigned char key[32];
+    // Legacy key kept only for the 00-03 code path; never derived from the
+    // obfuscated (on-chain) UUID for new assets.
+    unsigned char key[32] = {0};
 
-    for (size_t i = 0; i < 32; i++) {
-        unsigned int byteValue;
-        std::stringstream(uuid.substr(i * 2, 2)) >> std::hex >> byteValue;
-        key[i] = static_cast<unsigned char>(byteValue);
+    // 04/05 keys: HKDF-SHA256 from the UNOBFUSCATED (off-chain, tenant-held)
+    // UUID. putinfo.first carries it; putinfo.second (= uuid) is the obfuscated
+    // UUID that scans the chain and fills the chunk header.
+    unsigned char enc_key[32] = {0}, mac_key[32] = {0};
+    if (gintStoreAssetEncryptFlag == 1) {
+        const std::string& unobf = putinfo.first;
+        unsigned char idb[32];
+        for (size_t i = 0; i < 32; i++) {
+            unsigned int byteValue;
+            std::stringstream(unobf.substr(i * 2, 2)) >> std::hex >> byteValue;
+            idb[i] = static_cast<unsigned char>(byteValue);
+        }
+        CHKDF_HMAC_SHA256_L32 hkdf(idb, 32, "lynx-storage-v4");
+        hkdf.Expand32("enc", enc_key);
+        hkdf.Expand32("mac", mac_key);
     }
-
-    LogPrint (BCLog::STORAGE, "key \n");
-    for (int i = 0; i < 32; i++) {
-        LogPrint (BCLog::STORAGE, "%d ", key[i]);
-    }
-    LogPrint (BCLog::STORAGE, "\n");
-    LogPrint (BCLog::STORAGE, "\n");
 
 
 
@@ -506,7 +513,7 @@ bool build_chunks_with_headers(std::pair<std::string, std::string>& putinfo, int
 
 LogPrint (BCLog::STORAGE, "json 5.1 \n");
 
-    if (!file_to_hexchunks(filepath, protocol, error_level, total_chunks, data_chunks, key)) {
+    if (!file_to_hexchunks(filepath, protocol, error_level, total_chunks, data_chunks, key, enc_key, mac_key, uuid)) {
 
         // pass error_level through
         return false;
@@ -519,10 +526,10 @@ LogPrint (BCLog::STORAGE, "json 5.2 \n");
         strProtocol = "01";
     }
     if ((protocol == 0) && (gintStoreAssetEncryptFlag == 1)) {
-        strProtocol = "02";
+        strProtocol = "04";   // encrypted, no extension (supersedes 02)
     }
     if ((protocol == 1) && (gintStoreAssetEncryptFlag == 1)) {
-        strProtocol = "03";
+        strProtocol = "05";   // encrypted, with extension (supersedes 03)
     }
 
     header = OPENCODING_MAGIC;

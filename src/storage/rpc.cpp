@@ -788,7 +788,8 @@ if (check_mempool_for_customuuid (mempool, strAssetUUID)) {
 
     // Add put task
     // add_put_task(strAssetFilename, strAssetUUID);
-    add_put_task("", strAssetUUID);
+    // .first = unobfuscated UUID (04/05 key material), .second = obfuscated UUID (header/scan)
+    add_put_task(strAssetUUID0, strAssetUUID);
 
 LogPrint (BCLog::STORAGE, "json 2 gstrAssetFilename uuid %s %s\n", gstrAssetFilename, strAssetUUID);
 
@@ -1245,7 +1246,8 @@ LogPrint (BCLog::STORAGE, "\n");
 // return "test";
 
                 std::string strFetchAssetEncryptedStatus = "no";
-                if ((gintFetchAssetFullProtocol == 2) || (gintFetchAssetFullProtocol == 3)) {
+                if ((gintFetchAssetFullProtocol == 2) || (gintFetchAssetFullProtocol == 3) ||
+                    (gintFetchAssetFullProtocol == 4) || (gintFetchAssetFullProtocol == 5)) {
                     strFetchAssetEncryptedStatus = "yes";
                 }
 

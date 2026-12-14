@@ -305,8 +305,7 @@ void thread_storage_worker()
         }
 
         // buffer for sprintf result
-        char buffer[128];
-        // char buffer[1024];
+        char buffer[1024];
         memset(buffer, 0, sizeof(buffer));
 
         // perform putqueue tasks

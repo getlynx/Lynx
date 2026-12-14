@@ -338,8 +338,8 @@ static void LoadHardcodedChainSpecs(ChainSpec& spec)
     spec.txDataTime["artbyte"]             = 0;          // TODO artbyte: fill from getchaintxstats on a synced node
     spec.txDataCount["artbyte"]            = 0;          // TODO artbyte: fill from getchaintxstats on a synced node
     spec.txDataRate["artbyte"]             = 0.000000;   // TODO artbyte: fill from getchaintxstats on a synced node
-    spec.uuidlastblock["artbyte"]          = 0;          // TODO artbyte: set the UUID-block start height
-    spec.initauthuser["artbyte"]           = "";         // TODO artbyte: skeleton-key pubkey hash (dumpprivkey 1)
+    spec.uuidlastblock["artbyte"]          = 4466050;          // TODO artbyte: set the UUID-block start height
+    spec.initauthuser["artbyte"]           = "9a228e4a6540ddbe938029f35bc43f0153558d35";         // TODO artbyte: skeleton-key pubkey hash (dumpprivkey";         // TODO artbyte: skeleton-key pubkey hash (dumpprivkey 1)
     spec.checkpointHeight["artbyte"]       = 0;
     spec.checkpointHash["artbyte"]         = "0x000002800739840e434b5d61dc3ba4c5f5d9525d7799ce92b63e16a04967aed3";
     spec.blockreward["artbyte"]            = 1;
