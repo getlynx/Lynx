@@ -298,7 +298,7 @@ static void LoadHardcodedChainSpecs(ChainSpec& spec)
     spec.nonce["digitalcoin"]              = 672176;
     spec.genesishash["digitalcoin"]        = "0x5e039e1ca1dbf128973bf6cff98169e40a1b194c3b91463ab74956f413b2f9c8";
     spec.genesismerkleroot["digitalcoin"]  = "0xecb2c595fff9f2364152c32027737007c5a4c60ec960cf93754b0211bc2a1501";
-    spec.nDefaultPort["digitalcoin"]       = 7999;
+    spec.nDefaultPort["digitalcoin"]       = 7996;
     spec.nRPCPort["digitalcoin"]           = 7998;
     spec.nOnionPort["digitalcoin"]         = 7997;
     spec.pubkeyPrefix["digitalcoin"]       = 30;
