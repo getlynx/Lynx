@@ -314,8 +314,8 @@ static void LoadHardcodedChainSpecs(ChainSpec& spec)
     spec.txDataRate["digitalcoin"]          = 0.003930;
     spec.uuidlastblock["digitalcoin"]        = 8725000;
     spec.initauthuser["digitalcoin"]         = "f3e3bc851f9eba61a52d8e35e41c31e1506aec81";
-    spec.checkpointHeight["digitalcoin"]   = 0;
-    spec.checkpointHash["digitalcoin"]     = "0x5e039e1ca1dbf128973bf6cff98169e40a1b194c3b91463ab74956f413b2f9c8";
+    spec.checkpointHeight["digitalcoin"]   = 8725411;
+    spec.checkpointHash["digitalcoin"]     = "0xcdb142ee68f30b863b82e8035472ac95c8a6554a1936454b65844ed6fcf10e7b";
     spec.blockreward["digitalcoin"]        = 1.75;
 
     spec.coinSymbol["artbyte"]             = "ABY";

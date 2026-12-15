@@ -3889,6 +3889,32 @@ bool Chainstate::ActivateBestChainStep(BlockValidationState& state, CBlockIndex*
     const CBlockIndex* pindexOldTip = m_chain.Tip();
     const CBlockIndex* pindexFork = m_chain.FindFork(pindexMostWork);
 
+    // Transition finality (hybrid chains): post-transition PoS blocks carry almost no
+    // chainwork, so a forged-work block near the transition can out-weigh weeks of
+    // staking. Outside IBD, refuse any reorg whose fork point sits deeper than one day of
+    // blocks below the active tip, and mark the losing branch invalid so the selector
+    // drops it and holds the honest chain. Dormant in normal operation — a healthy chain
+    // never reorgs that deep.
+    if (!IsInitialBlockDownload() && pindexOldTip && pindexFork && pindexMostWork != pindexFork) {
+        const std::string chain(CURRENT_CHAIN);
+        if (chain == "digitalcoin" || chain == "artbyte" || chain == "infiniloop") {
+            const int max_depth = 86400 / m_chainman.GetConsensus().nPosTargetSpacing; // one day of blocks
+            if ((pindexOldTip->nHeight - pindexFork->nHeight) > max_depth) {
+                CBlockIndex* pindexBadBase = pindexMostWork->GetAncestor(pindexFork->nHeight + 1);
+                LogPrintf("%s: refusing %d-deep reorg (fork %d, tip %d, max %d)\n", __func__,
+                          pindexOldTip->nHeight - pindexFork->nHeight, pindexFork->nHeight,
+                          pindexOldTip->nHeight, max_depth);
+                if (pindexBadBase) {
+                    state.Invalid(BlockValidationResult::BLOCK_CONSENSUS, "reorg-too-deep");
+                    InvalidBlockFound(pindexBadBase, state);
+                    state = BlockValidationState();
+                }
+                fInvalidFound = true;
+                return true; // tip untouched (nothing disconnected yet); outer loop re-selects honest chain
+            }
+        }
+    }
+
     // Disconnect active blocks which are no longer in the best chain.
     bool fBlocksDisconnected = false;
     DisconnectedBlockTransactions disconnectpool;
