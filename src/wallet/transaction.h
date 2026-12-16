@@ -263,7 +263,7 @@ public:
         // infiniloop: stamp this tx's era ahead of the body (0 = legacy, at/below the transition;
         // 1 = bidha, above it) and serialize the body in that era's format, so the loader decodes it
         // without guessing. Confirmed tx -> its block height; unconfirmed -> current (bidha) era.
-        if (std::string(CURRENT_CHAIN) == "infiniloop") {
+        if (std::string(CURRENT_CHAIN) == "infiniloop" || std::string(CURRENT_CHAIN) == "artbyte") {
             const TxStateConfirmed* conf = state<TxStateConfirmed>();
             const int height = conf ? conf->confirmed_block_height : g_infiniloopTransitionHeight + 1;
             const uint8_t era = height <= g_infiniloopTransitionHeight ? 0 : 1;
@@ -285,7 +285,7 @@ public:
         int serializedIndex;
         // infiniloop: read the era stamp written ahead of the body and decode the body in that format,
         // so the recomputed txid reproduces the key.
-        if (std::string(CURRENT_CHAIN) == "infiniloop") {
+        if (std::string(CURRENT_CHAIN) == "infiniloop" || std::string(CURRENT_CHAIN) == "artbyte") {
             uint8_t era;
             s >> era;
             g_currentValidatingBlockHeight = era == 0 ? 0 : g_infiniloopTransitionHeight + 1;

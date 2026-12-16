@@ -723,7 +723,7 @@ bool scan_blocks_for_uuids(ChainstateManager& chainman, std::vector<std::string>
                             // LogPrint (BCLog::STORAGE, "buffer %s \n", buffer);
 
                             // If extension
-                            if ((intExtension == 1) || (intExtension == 3)) {
+                            if ((intExtension == 1) || (intExtension == 3) || (intExtension == 5)) {
 
                                 // Extension
                                 std::string extension;
@@ -760,7 +760,7 @@ bool scan_blocks_for_uuids(ChainstateManager& chainman, std::vector<std::string>
                             // Record extension for caller
                             gmapExtension[strUUID] = strExtension;
 
-                            if ((intExtension == 2) || (intExtension == 3)) {
+                            if ((intExtension == 2) || (intExtension == 3) || (intExtension == 4) || (intExtension == 5)) {
                                 gmapEncrypted[strUUID] = "yes";
                             } else {
                                 gmapEncrypted[strUUID] = "no";
@@ -776,7 +776,7 @@ bool scan_blocks_for_uuids(ChainstateManager& chainman, std::vector<std::string>
                             // Filelength is (totalchunks - 1) * 512 + finalchunklength
                             int intFileLengthInBytes = (intChunkTotal - 1) * 512 + intChunkLength;
 
-                            if ((intExtension == 1) || (intExtension == 3)) {
+                            if ((intExtension == 1) || (intExtension == 3) || (intExtension == 5)) {
                                 intFileLengthInBytes = intFileLengthInBytes - 4;
                             }
 

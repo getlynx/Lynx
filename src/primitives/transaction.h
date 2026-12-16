@@ -236,7 +236,7 @@ inline void UnserializeTransaction(TxType& tx, Stream& s) {
     const bool fAllowWitness = !(s.GetVersion() & SERIALIZE_TRANSACTION_NO_WITNESS);
 
     s >> tx.nVersion;
-    if (std::string(CURRENT_CHAIN) == "infiniloop" && g_currentValidatingBlockHeight <= g_infiniloopTransitionHeight) {
+    if ((std::string(CURRENT_CHAIN) == "infiniloop" || std::string(CURRENT_CHAIN) == "artbyte") && g_currentValidatingBlockHeight <= g_infiniloopTransitionHeight) {
         s >> tx.nTime;
     }
     unsigned char flags = 0;
@@ -278,7 +278,7 @@ inline void SerializeTransaction(const TxType& tx, Stream& s) {
     const bool fAllowWitness = !(s.GetVersion() & SERIALIZE_TRANSACTION_NO_WITNESS);
 
     s << tx.nVersion;
-    if (std::string(CURRENT_CHAIN) == "infiniloop" && g_currentValidatingBlockHeight <= g_infiniloopTransitionHeight) {
+    if ((std::string(CURRENT_CHAIN) == "infiniloop" || std::string(CURRENT_CHAIN) == "artbyte") && g_currentValidatingBlockHeight <= g_infiniloopTransitionHeight) {
         s << tx.nTime;
     }
     unsigned char flags = 0;

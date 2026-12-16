@@ -2223,10 +2223,22 @@ public:
 
     bool Condition(const CBlockIndex* pindex, const Consensus::Params& params) const override
     {
-        return pindex->nHeight >= params.MinBIP9WarningHeight &&
-               ((pindex->nVersion & VERSIONBITS_TOP_MASK) == VERSIONBITS_TOP_BITS) &&
-               ((pindex->nVersion >> m_bit) & 1) != 0 &&
-               ((m_chainman.m_versionbitscache.ComputeBlockVersion(pindex->pprev, params) >> m_bit) & 1) == 0;
+        if (!(pindex->nHeight >= params.MinBIP9WarningHeight &&
+              ((pindex->nVersion & VERSIONBITS_TOP_MASK) == VERSIONBITS_TOP_BITS) &&
+              ((pindex->nVersion >> m_bit) & 1) != 0)) {
+            return false;
+        }
+        // Pre-transition legacy digitalcoin blocks carried their own soft-fork bits
+        // (CSV=bit2, DIP0001=bit3, and others) under a deployment map bidha does not
+        // model. Below the transition, judge a signalled bit against the legacy
+        // known-bits mask rather than the post-transition ComputeBlockVersion, so a
+        // bit that was a legitimate legacy rule is not reported as an unknown one.
+        if (std::string(CURRENT_CHAIN) == "digitalcoin" && pindex->nHeight <= params.lastPoWBlock) {
+            constexpr uint32_t LEGACY_KNOWN_VERSIONBITS =
+                (1u << 0) | (1u << 2) | (1u << 3) | (1u << 28);
+            return ((LEGACY_KNOWN_VERSIONBITS >> m_bit) & 1) == 0;
+        }
+        return ((m_chainman.m_versionbitscache.ComputeBlockVersion(pindex->pprev, params) >> m_bit) & 1) == 0;
     }
 };
 
@@ -2760,7 +2772,7 @@ LogPrint (BCLog::STORAGE, "is_opreturn_an_authdata from validation.cpp \n");
     if (block.IsProofOfWork()) {
 	CAmount blockReward = nFees + GetBlockSubsidy(pindex->nHeight, params.GetConsensus(), pindex->pprev->GetBlockHash());
 	if (block.vtx[0]->GetValueOut() > blockReward) {
-		if (std::string(CURRENT_CHAIN) != "digitalcoin" && pindex->nHeight > params.GetConsensus().HardFork2Height) {
+		if (std::string(CURRENT_CHAIN) != "digitalcoin" && std::string(CURRENT_CHAIN) != "artbyte" && pindex->nHeight > params.GetConsensus().HardFork2Height) {
 			LogPrintf("ERROR: ConnectBlock(): coinbase pays too much (actual=%d vs limit=%d)\n", block.vtx[0]->GetValueOut(), blockReward);
 			return state.Invalid(BlockValidationResult::BLOCK_CONSENSUS, "bad-cb-amount");
 		}
@@ -3885,6 +3897,32 @@ bool Chainstate::ActivateBestChainStep(BlockValidationState& state, CBlockIndex*
     const CBlockIndex* pindexOldTip = m_chain.Tip();
     const CBlockIndex* pindexFork = m_chain.FindFork(pindexMostWork);
 
+    // Transition finality (hybrid chains): post-transition PoS blocks carry almost no
+    // chainwork, so a forged-work block near the transition can out-weigh weeks of
+    // staking. Outside IBD, refuse any reorg whose fork point sits deeper than one day of
+    // blocks below the active tip, and mark the losing branch invalid so the selector
+    // drops it and holds the honest chain. Dormant in normal operation — a healthy chain
+    // never reorgs that deep.
+    if (!IsInitialBlockDownload() && pindexOldTip && pindexFork && pindexMostWork != pindexFork) {
+        const std::string chain(CURRENT_CHAIN);
+        if (chain == "digitalcoin" || chain == "artbyte" || chain == "infiniloop") {
+            const int max_depth = 86400 / m_chainman.GetConsensus().nPosTargetSpacing; // one day of blocks
+            if ((pindexOldTip->nHeight - pindexFork->nHeight) > max_depth) {
+                CBlockIndex* pindexBadBase = pindexMostWork->GetAncestor(pindexFork->nHeight + 1);
+                LogPrintf("%s: refusing %d-deep reorg (fork %d, tip %d, max %d)\n", __func__,
+                          pindexOldTip->nHeight - pindexFork->nHeight, pindexFork->nHeight,
+                          pindexOldTip->nHeight, max_depth);
+                if (pindexBadBase) {
+                    state.Invalid(BlockValidationResult::BLOCK_CONSENSUS, "reorg-too-deep");
+                    InvalidBlockFound(pindexBadBase, state);
+                    state = BlockValidationState();
+                }
+                fInvalidFound = true;
+                return true; // tip untouched (nothing disconnected yet); outer loop re-selects honest chain
+            }
+        }
+    }
+
     // Disconnect active blocks which are no longer in the best chain.
     bool fBlocksDisconnected = false;
     DisconnectedBlockTransactions disconnectpool;
@@ -4626,7 +4664,7 @@ static bool ContextualCheckBlockHeader(const CBlockHeader& block, BlockValidatio
     // Check proof of work
     const Consensus::Params& consensusParams = chainman.GetConsensus();
     bool checkTarget = nHeight >= consensusParams.HardFork3Height + 5; // few blocks extra to clear the window
-    if ((std::string(CURRENT_CHAIN) != "digitalcoin" || nHeight > consensusParams.lastPoWBlock) && !consensusParams.IsLegacyInfiniloopBlock(nHeight) && checkTarget && (block.nBits != GetNextWorkRequired(pindexPrev, &block, consensusParams)))
+    if ((std::string(CURRENT_CHAIN) != "digitalcoin" || nHeight > consensusParams.lastPoWBlock) && (std::string(CURRENT_CHAIN) != "artbyte") && !consensusParams.IsLegacyInfiniloopBlock(nHeight) && checkTarget && (block.nBits != GetNextWorkRequired(pindexPrev, &block, consensusParams)))
         return state.Invalid(BlockValidationResult::BLOCK_INVALID_HEADER, "bad-diffbits", "incorrect proof of work");
 
     // Check against checkpoints

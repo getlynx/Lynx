@@ -4760,7 +4760,7 @@ void PeerManagerImpl::ProcessMessage(CNode& pfrom, const std::string& msg_type, 
         // infiniloop peer (version < 70006) stamps a trailing block-signature count on every header it
         // ships -- including its own fork above the transition -- so consume it. A bidha peer (70006)
         // sends bare Lynx headers, so don't.
-        const bool legacy_peer = std::string(CURRENT_CHAIN) == "infiniloop" && pfrom.GetCommonVersion() < PROTOCOL_VERSION;
+        const bool legacy_peer = (std::string(CURRENT_CHAIN) == "infiniloop" || std::string(CURRENT_CHAIN) == "artbyte") && pfrom.GetCommonVersion() < PROTOCOL_VERSION;
         for (unsigned int n = 0; n < nCount; n++) {
             vRecv >> headers[n];
             ReadCompactSize(vRecv); // ignore tx count; assume it is 0.

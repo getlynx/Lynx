@@ -834,7 +834,7 @@ static util::Result<CreatedTransactionResult> CreateTransactionInternal(
     //  - its CTransaction::CURRENT_VERSION is 1 and the mempool rejects nVersion > 1 (bidha defaults to 2);
     //  - ConnectInputs rejects a tx whose nTime is earlier than the inputs it spends, and bidha leaves nTime=0.
     // Stamp version 1 and a current timestamp so the legacy network accepts our transactions.
-    if (std::string(CURRENT_CHAIN) == "infiniloop" && g_currentValidatingBlockHeight <= g_infiniloopTransitionHeight) {
+    if ((std::string(CURRENT_CHAIN) == "infiniloop" || std::string(CURRENT_CHAIN) == "artbyte") && g_currentValidatingBlockHeight <= g_infiniloopTransitionHeight) {
         txNew.nVersion = 1;
         txNew.nTime = (uint32_t)GetTime();
     } else if (std::string(CURRENT_CHAIN) == "digitalcoin") {
@@ -943,7 +943,7 @@ static util::Result<CreatedTransactionResult> CreateTransactionInternal(
     coin_selection_params.tx_noinputs_size = 10 + GetSizeOfCompactSize(vecSend.size()); // bytes for output count
     // infiniloop transactions serialize an extra 4-byte nTime field that the standard
     // overhead above omits; count it so coin-selection doesn't under-size the fee.
-    if (std::string(CURRENT_CHAIN) == "infiniloop" && g_currentValidatingBlockHeight <= g_infiniloopTransitionHeight) {
+    if ((std::string(CURRENT_CHAIN) == "infiniloop" || std::string(CURRENT_CHAIN) == "artbyte") && g_currentValidatingBlockHeight <= g_infiniloopTransitionHeight) {
         coin_selection_params.tx_noinputs_size += 4;
     }
 
@@ -1094,6 +1094,9 @@ static util::Result<CreatedTransactionResult> CreateTransactionInternal(
 
     // fee_needed should now always be less than or equal to the current fees that we pay.
     // If it is not, it is a bug.
+    LogPrintf("[ABYFEE] height=%d trans=%d tx_noinputs_size=%d nBytes=%d fee_needed=%d current_fee=%d\n",
+              g_currentValidatingBlockHeight, g_infiniloopTransitionHeight,
+              coin_selection_params.tx_noinputs_size, nBytes, fee_needed, current_fee);
     if (fee_needed > current_fee) {
         return util::Error{Untranslated(STR_INTERNAL_BUG("Fee needed > fee paid"))};
     }

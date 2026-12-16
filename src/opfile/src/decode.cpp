@@ -14,7 +14,10 @@
 #include <vector>
 #include <cstring>  
 #include "crypto/aes.h"
-#include "crypto/sha256.h"  
+#include "crypto/sha256.h"
+#include "crypto/hkdf_sha256_32.h"
+#include "crypto/hmac_sha256.h"
+#include <algorithm>
 
 // #define TIMING 1
 
@@ -100,7 +103,7 @@ bool check_chunk_contextual (std::string chunk, int& protocol, int& error_level,
     // }
     protocol = std::stoul(version, nullptr, 16);
 
-    if ((protocol > (-1)) && (protocol < 4)) {
+    if ((protocol > (-1)) && (protocol < 6)) {
         valid = true;
     }
 
@@ -234,6 +237,7 @@ bool build_file_from_chunks(std::pair<std::string, std::string> get_info, int& e
     LogPrint (BCLog::STORAGE, "uuid %s \n", get_info.first);
     LogPrint (BCLog::STORAGE, "\n");
 
+    // 00-03 (legacy): key from get_info.first (the obfuscated, on-chain UUID).
     unsigned char key[32];
 
     for (size_t i = 0; i < 32; i++) {
@@ -242,12 +246,20 @@ bool build_file_from_chunks(std::pair<std::string, std::string> get_info, int& e
         key[i] = static_cast<unsigned char>(byteValue);
     }
 
-    LogPrint (BCLog::STORAGE, "key \n");
-    for (int i = 0; i < 32; i++) {
-        LogPrint (BCLog::STORAGE, "%d ", key[i]);
+    // 04/05: HKDF-SHA256 from the UNOBFUSCATED (off-chain, tenant-held) UUID,
+    // identical derivation to encode.
+    unsigned char enc_key[32] = {0}, mac_key[32] = {0};
+    {
+        unsigned char idb[32];
+        for (size_t i = 0; i < 32; i++) {
+            unsigned int byteValue;
+            std::stringstream(gstrFetchUnobfuscatedUUID.substr(i * 2, 2)) >> std::hex >> byteValue;
+            idb[i] = static_cast<unsigned char>(byteValue);
+        }
+        CHKDF_HMAC_SHA256_L32 hkdf(idb, 32, "lynx-storage-v4");
+        hkdf.Expand32("enc", enc_key);
+        hkdf.Expand32("mac", mac_key);
     }
-    LogPrint (BCLog::STORAGE, "\n");
-    LogPrint (BCLog::STORAGE, "\n");
 
 
 
@@ -256,6 +268,12 @@ bool build_file_from_chunks(std::pair<std::string, std::string> get_info, int& e
     protocol = 0;
     thischunk = 1;
     lastchunk = false;
+
+    // 04/05: the whole asset (iv || ciphertext || tag) is reassembled across all
+    // chunks and decrypted once after the loop; the 4-byte extension (05) is the
+    // tail of the last chunk, outside the authenticated region.
+    std::vector<unsigned char> payload;
+    std::string g_ext05;
 
 if (gintReturnJSONAssetFlag == 0) {
 
@@ -426,8 +444,8 @@ LogPrint (BCLog::STORAGE, "\n");
     t_gctfc = t_gctfc + (double) (end - start) / CLOCKS_PER_SEC;
 #endif
 
-        // if protocol is 01 and lastchunk is true (extensiondata)
-        if (lastchunk == true && ((protocol == 1) || (protocol == 3))) {
+        // if protocol carries an extension and lastchunk is true (extensiondata)
+        if (lastchunk == true && ((protocol == 1) || (protocol == 3) || (protocol == 5))) {
             extskip = OPENCODING_EXTENSION;
         }
 
@@ -500,6 +518,16 @@ LogPrint (BCLog::STORAGE, "\n");
 
         // write to buffer
         binlify_from_hex(&buffer[0], chunkdata.c_str(), chunkdata.size());
+
+        // 04/05: accumulate the encrypted payload (iv || ciphertext || tag),
+        // carving the 4-byte extension off the last chunk (05) only.
+        if ((gintFetchAssetFullProtocol == 4) || (gintFetchAssetFullProtocol == 5)) {
+            size_t enclen = (chunkdata.size() / 2) - extskip;
+            payload.insert(payload.end(), buffer, buffer + enclen);
+            if (lastchunk && (gintFetchAssetFullProtocol == 5)) {
+                g_ext05.assign(reinterpret_cast<const char*>(buffer) + enclen, OPENCODING_EXTENSION);
+            }
+        }
 
 
 
@@ -609,7 +637,7 @@ if ((gintFetchAssetFullProtocol == 2) || (gintFetchAssetFullProtocol == 3)) {
 
     }
 
-} else {
+} else if ((gintFetchAssetFullProtocol != 4) && (gintFetchAssetFullProtocol != 5)) {
 
 // result.append(reinterpret_cast<const char*>(buffer), 5);
 
@@ -626,7 +654,7 @@ if ((gintFetchAssetFullProtocol == 2) || (gintFetchAssetFullProtocol == 3)) {
         }
 
     }
-    
+
 }
 
 
@@ -645,6 +673,57 @@ if ((gintFetchAssetFullProtocol == 2) || (gintFetchAssetFullProtocol == 3)) {
         ++thischunk;
     }
 
+    // 04/05 finalize: verify the HMAC tag over the whole asset, then AES-CBC
+    // decrypt once. Reassembled payload = iv(16) || ciphertext || tag(32).
+    if ((gintFetchAssetFullProtocol == 4) || (gintFetchAssetFullProtocol == 5)) {
+
+        if (payload.size() < (size_t)(AES_BLOCKSIZE + AES_BLOCKSIZE + CHMAC_SHA256::OUTPUT_SIZE)) {
+            error_level = ERR_CHUNKLEN;
+            if (gintReturnJSONAssetFlag == 0) { fclose(in); std::remove(filepath.c_str()); }
+            return false;
+        }
+
+        const unsigned char* iv  = payload.data();
+        const unsigned char* ct  = iv + AES_BLOCKSIZE;
+        const size_t ctlen       = payload.size() - AES_BLOCKSIZE - CHMAC_SHA256::OUTPUT_SIZE;
+        const unsigned char* tag = ct + ctlen;
+        const std::string pbyte  = (gintFetchAssetFullProtocol == 5) ? "05" : "04";
+
+        unsigned char want[CHMAC_SHA256::OUTPUT_SIZE];
+        CHMAC_SHA256 mac(mac_key, 32);
+        mac.Write(reinterpret_cast<const unsigned char*>(pbyte.data()), pbyte.size());
+        mac.Write(reinterpret_cast<const unsigned char*>(uuid2.data()), uuid2.size());
+        mac.Write(iv, AES_BLOCKSIZE);
+        mac.Write(ct, ctlen);
+        mac.Finalize(want);
+
+        if (!std::equal(want, want + CHMAC_SHA256::OUTPUT_SIZE, tag)) {
+            error_level = ERR_CHUNKAUTHSIG;
+            if (gintReturnJSONAssetFlag == 0) { fclose(in); std::remove(filepath.c_str()); }
+            return false;
+        }
+
+        std::vector<unsigned char> out(ctlen);
+        int outlen = AES256CBCDecrypt(enc_key, iv, true).Decrypt(ct, (int)ctlen, out.data());
+        if (outlen <= 0) {
+            error_level = ERR_CHUNKFAIL;
+            if (gintReturnJSONAssetFlag == 0) { fclose(in); std::remove(filepath.c_str()); }
+            return false;
+        }
+
+        intDecryptedFilesize = outlen;
+
+        if (gintReturnJSONAssetFlag != 0) {
+            gstrAssetCharacters.append(reinterpret_cast<const char*>(out.data()), outlen);
+        } else {
+            if (!write_partial_stream(in, (char*)out.data(), outlen)) {
+                error_level = ERR_FILEWRITE;
+                fclose(in);
+                return false;
+            }
+        }
+    }
+
 if (gintReturnJSONAssetFlag == 0) {
 
     fclose(in);
@@ -655,8 +734,26 @@ if (gintReturnJSONAssetFlag == 0) {
 
     gstrJSONFetchAssetExtension = "";
 
-    //! if protocol 01, rename file with extension
-    if (((protocol == 1) || (protocol == 3))) {
+    //! protocol 05: extension carried off-cipher in g_ext05 (same placement as 03)
+    if (protocol == 5) {
+
+        gstrJSONFetchAssetExtension = g_ext05;
+
+        if ((gintReturnJSONAssetFlag == 0) && !g_ext05.empty()) {
+
+            std::string newfilepath = filepath + "." + g_ext05;
+
+            if (std::rename(filepath.c_str(), newfilepath.c_str())) {
+                error_level = ERR_EXTENSION;
+                return false;
+            }
+
+            filepath = newfilepath;
+
+        }
+
+    //! if protocol 01/03, rename file with extension
+    } else if (((protocol == 1) || (protocol == 3))) {
 
 LogPrint (BCLog::STORAGE, "chunkdata.size %d buffer %d %d %d %d \n", chunkdata.size(), buffer[0], buffer[1], buffer[2], buffer[3]);
 
