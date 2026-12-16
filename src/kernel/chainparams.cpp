@@ -488,8 +488,8 @@ static void LoadHardcodedChainSpecs(ChainSpec& spec)
     spec.uuidlastblock["infiniloop"]        = 3084941;
     spec.initauthuser["infiniloop"]         = "d4dce3f88b66ed3f7c4465f2d63e69405df7c56b";
     spec.timestamp["infiniloop"]            = 1609281149;
-    spec.checkpointHeight["infiniloop"]     = 2808765;
-    spec.checkpointHash["infiniloop"]       = "0xa437ef7f4666568ad9642a4b71f969b6a4215f5f80d28e9e9f1a01e3d27dcf75";
+    spec.checkpointHeight["infiniloop"]     = 2844789;
+    spec.checkpointHash["infiniloop"]       = "0x06be42ea3086152a229a7c52f6a593a76067a1a9c0a70a13b2e7ac5669535be6";
     spec.txDataTime["infiniloop"]           = 1790094352;
     spec.txDataCount["infiniloop"]          = 5772667;
     spec.txDataRate["infiniloop"]           = 0.006590;
