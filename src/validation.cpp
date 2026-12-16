@@ -70,7 +70,13 @@
 #include <validationinterface.h>
 #include <warnings.h>
 
-#include <jemalloc/jemalloc.h>
+// jemalloc is linked only into the Linux release builds (contrib/compiler/compile.sh), and
+// only when its static archive is present. Declare mallctl weak instead of including
+// <jemalloc/jemalloc.h>: Windows (mingw) and glibc-malloc Linux builds then compile and link,
+// and the [RAM] log reports 0 fragmentation there because mallctl resolves to null.
+#if !defined(WIN32) && !defined(__APPLE__)
+extern "C" int mallctl(const char*, void*, size_t*, void*, size_t) __attribute__((weak));
+#endif
 
 #include <algorithm>
 #include <cassert>
@@ -3175,7 +3181,8 @@ void Chainstate::UpdateTip(const CBlockIndex* pindexNew)
                 + memusage::DynamicUsage(blocktenantList)) / (1024.0 * 1024.0);
 
             double malloc_frag_mib = 0.0;
-            {
+#if !defined(WIN32) && !defined(__APPLE__)
+            if (mallctl) {
                 uint64_t epoch = 1;
                 size_t esz = sizeof(epoch);
                 mallctl("epoch", &epoch, &esz, &epoch, esz);
@@ -3184,6 +3191,7 @@ void Chainstate::UpdateTip(const CBlockIndex* pindexNew)
                 mallctl("stats.resident",  &resident, &sz, NULL, 0);
                 malloc_frag_mib = (double)(resident - allocated) / (1024.0 * 1024.0);
             }
+#endif
 
             int thread_count = 0;
             if (std::FILE* tf = std::fopen("/proc/self/status", "r")) {
