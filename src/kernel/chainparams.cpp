@@ -1428,6 +1428,8 @@ public:
         consensus.nPosTargetSpacing = 5 * 60;
         consensus.nStakeMinAge = 10 * 60;
         consensus.nStakeMaxAge = 60 * 60 * 24 * 30;
+        consensus.weightDampener = 10000000 * COIN;
+        consensus.weightDampenerHeight = std::numeric_limits<int>::max();
         consensus.nRuleChangeActivationThreshold = 108; // 75% for testchains
         consensus.nMinerConfirmationWindow = 144; // Faster than normal for regtest (144 instead of 2016)
         consensus.nUUIDBlockStart = 1;
