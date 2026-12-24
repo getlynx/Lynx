@@ -1425,12 +1425,14 @@ public:
         consensus.PowTargetSpacingV3 = 30;
         consensus.posLimit = uint256S("7fffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff");
         consensus.nPosTargetTimespan = 5 * 60;
-        consensus.nPosTargetSpacing = 5 * 60;
+        consensus.nPosTargetSpacing = 48 * 60;
         consensus.nStakeMinAge = 10 * 60;
         consensus.nStakeMaxAge = 60 * 60 * 24 * 30;
         consensus.weightDampener = 10000000 * COIN;
         consensus.weightDampenerHeight = std::numeric_limits<int>::max();
         consensus.nRuleChangeActivationThreshold = 108; // 75% for testchains
+        // reorg-finality guard max_depth = 86400 / nPosTargetSpacing; regtest uses a wide
+        // spacing so max_depth = 30 is reachable with PoW-only blocks below lastPoWBlock=200.
         consensus.nMinerConfirmationWindow = 144; // Faster than normal for regtest (144 instead of 2016)
         consensus.nUUIDBlockStart = 1;
         consensus.HardFork3Height = 0;   // keep the diffbits check live above height ~5 on regtest
@@ -1551,6 +1553,13 @@ public:
         checkpointData = {
             {
                 {0, uint256S("0f9188f13cb7b2c71f2a335e3a4fc328bf5beb436012afca590b1a11466e2206")},
+                // R3 (feature_reorg_finality.py): a fork branching below height 20 is rejected
+                // bad-fork-prior-to-checkpoint once the node holds block 20 == this hash.
+                // Regtest-only; inert for every other regtest chain (their block 20 differs, so
+                // GetLastCheckpoint never finds this entry). The value is the deterministic
+                // block-20 hash the test mines (fixed descriptor + mocktime) — capture it from
+                // the test's "R3: block 20 hash" log line on the first run and paste it here.
+                {20, uint256S("0x35a2142b67e003ba4f72716ce7c4d480e6de7c7f8d2380bf5358b611c300fb96")},
             }
         };
 
