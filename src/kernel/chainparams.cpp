@@ -335,13 +335,13 @@ static void LoadHardcodedChainSpecs(ChainSpec& spec)
     spec.pchMessageStart["artbyte"][2]     = 0x24;
     spec.pchMessageStart["artbyte"][3]     = 0x02;
     spec.timestamp["artbyte"]              = 1643306490;
-    spec.txDataTime["artbyte"]             = 0;          // TODO artbyte: fill from getchaintxstats on a synced node
-    spec.txDataCount["artbyte"]            = 0;          // TODO artbyte: fill from getchaintxstats on a synced node
-    spec.txDataRate["artbyte"]             = 0.000000;   // TODO artbyte: fill from getchaintxstats on a synced node
-    spec.uuidlastblock["artbyte"]          = 4638338;          // TODO artbyte: set the UUID-block start height
-    spec.initauthuser["artbyte"]           = "9a228e4a6540ddbe938029f35bc43f0153558d35";         // TODO artbyte: skeleton-key pubkey hash (dumpprivkey";         // TODO artbyte: skeleton-key pubkey hash (dumpprivkey 1)
-    spec.checkpointHeight["artbyte"]       = 0;
-    spec.checkpointHash["artbyte"]         = "0x000002800739840e434b5d61dc3ba4c5f5d9525d7799ce92b63e16a04967aed3";
+    spec.txDataTime["artbyte"]             = 1797785391;
+    spec.txDataCount["artbyte"]            = 7163072;
+    spec.txDataRate["artbyte"]             = 0.048476;
+    spec.uuidlastblock["artbyte"]          = 4638338;
+    spec.initauthuser["artbyte"]           = "9a228e4a6540ddbe938029f35bc43f0153558d35";         // skeleton-key pubkey hash (dumpprivkey 1)
+    spec.checkpointHeight["artbyte"]       = 4500000;
+    spec.checkpointHash["artbyte"]         = "0x364ec602bca412e2381716f3cb3840ee6dc6e6e5f9f4263f79d1faa7c551c92c";
     spec.blockreward["artbyte"]            = 1;
 
     spec.coinSymbol["enceladus"]            = "ENCE";
@@ -864,9 +864,9 @@ public:
             // which would force -reindex of the already-validated witness-free tail).
             consensus.SegwitHeight = 8725643;
         } else if (std::string(CURRENT_CHAIN) == "artbyte") {
-            // artbyte: imposed future cutover placeholder above the live tip; set to the
-            // true cutover at Gate 8. Its own nLastPOWBlock is 9999999999999999 (perpetual
-            // hybrid), so there is no legacy last-PoW to copy. [TODO artbyte]
+            // artbyte: imposed cutover at 4638338, above the live tip (~4.50M in Dec 2026,
+            // ETA ~Feb 2027). Its own nLastPOWBlock is 9999999999999999 (perpetual hybrid),
+            // so there is no legacy last-PoW to copy.
             consensus.lastPoWBlock = 4638338;
             consensus.infiniloopTransitionHeight = 4638338;
             extern int g_infiniloopTransitionHeight;
@@ -875,7 +875,7 @@ public:
             // coinstakes, but the legacy artbyte net never signalled segwit, so the
             // default BIP9 path would never activate it and the first witness coinstake
             // would freeze one below the transition. Bury segwit at transition+1 (the
-            // first bidha block); tracks the transition when it is reset at Gate 8.
+            // first bidha block); tracks the transition height.
             consensus.SegwitHeight = consensus.infiniloopTransitionHeight + 1;
         } else {
             consensus.lastPoWBlock = 1500;
@@ -1417,7 +1417,9 @@ public:
         consensus.nPowTargetSpacing = 10 * 60;
         consensus.fPowAllowMinDifficultyBlocks = true;
         consensus.fPowNoRetargeting = true;
-        consensus.lastPoWBlock = 10000000;
+        consensus.lastPoWBlock = 200;
+        consensus.infiniloopTransitionHeight = 200;
+        { extern int g_infiniloopTransitionHeight; g_infiniloopTransitionHeight = 200; }
         consensus.PowTargetSpacingV1 = 30;
         consensus.PowTargetSpacingV2 = 60;
         consensus.PowTargetSpacingV3 = 30;
@@ -1429,6 +1431,7 @@ public:
         consensus.nRuleChangeActivationThreshold = 108; // 75% for testchains
         consensus.nMinerConfirmationWindow = 144; // Faster than normal for regtest (144 instead of 2016)
         consensus.nUUIDBlockStart = 1;
+        consensus.HardFork3Height = 0;   // keep the diffbits check live above height ~5 on regtest
 
         consensus.vDeployments[Consensus::DEPLOYMENT_TESTDUMMY].bit = 28;
         consensus.vDeployments[Consensus::DEPLOYMENT_TESTDUMMY].nStartTime = 0;
@@ -1500,6 +1503,31 @@ public:
             consensus.hashGenesisBlock = genesis.GetHash();
             assert(consensus.hashGenesisBlock == uint256S("0x63cbf15d583e5f91b0672a2868572b2e567573e31719b218344c90afd7283258"));
             assert(genesis.hashMerkleRoot == uint256S("0xe9c3d6112c65eb6e32969195ca97d89a8da26257ad7d8cc7be8eca40e1fefbd5"));
+        } else if (std::string(CURRENT_CHAIN) == "artbyte") {
+            // artbyte regtest: mainnet coinbase shape (empty vout, 0<<42<<pszTimestamp
+            // scriptSig, scrypt GetHash) mined at the easy regtest target so the
+            // read-time CheckProofOfWork passes on its own. nonce mined for 0x207fffff.
+            const char* psz = spec.psztimestamp[CURRENT_CHAIN].c_str();
+            CMutableTransaction txNew;
+            txNew.nVersion = 1;
+            txNew.nTime    = spec.timestamp[CURRENT_CHAIN];
+            txNew.vin.resize(1);
+            txNew.vin[0].scriptSig = CScript() << 0 << CScriptNum(42)
+                << std::vector<unsigned char>((const unsigned char*)psz, (const unsigned char*)psz + strlen(psz));
+            txNew.vout.resize(1);
+            txNew.vout[0].nValue = 0;
+            txNew.nLockTime = 0;
+            genesis = CBlock();
+            genesis.nVersion = 1;
+            genesis.nTime    = spec.timestamp[CURRENT_CHAIN];
+            genesis.nBits    = 0x207fffff;
+            genesis.nNonce   = 3;
+            genesis.hashPrevBlock.SetNull();
+            genesis.vtx.push_back(MakeTransactionRef(std::move(txNew)));
+            genesis.hashMerkleRoot = BlockMerkleRoot(genesis);
+            consensus.hashGenesisBlock = genesis.GetHash();
+            assert(consensus.hashGenesisBlock == uint256S("0x20fbd0310ae2a146676e65f768eaa3f428460046b6f06e4381f6a427bb82d7d3"));
+            assert(genesis.hashMerkleRoot == uint256S("0x2ff457b8daa25844baa23572c0d5c48e3ff5b19a36822eead99c7921a1793098"));
         } else {
             genesis = CreateGenesisBlock(spec.timestamp[CURRENT_CHAIN], spec.nonce[CURRENT_CHAIN], 0x1e0ffff0, 1, 88 * COIN);
             consensus.hashGenesisBlock = genesis.GetHash();
