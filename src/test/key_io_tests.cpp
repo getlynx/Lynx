@@ -40,11 +40,32 @@ const std::map<std::string, std::string> kDgcToLynx = {
     {"5HsL2nZuEebU5nM3RxNVQD9GcAnvNMahqQskf4fkqHe54zwd14e", "6oLpyDmLao2f9hVnE3JTKe87pJWEd3W7FB4bdod6ZmwXGyFeefQ"},
     {"KwuVvu6hsuEMHrfFWJQV64tRrWX3QzqHH18JuAHYqYV6dqBvNKxd", "SbzsfAKBkpTY99FpPiAfuu9M44ZPyq2zbtAB5bsow5Q8Jj4124sq"},
 };
+// Same digitalcoin vectors re-encoded under artbyte prefixes (pubkey 28 / script 85 / secret 153 / hrp "artbyte").
+const std::map<std::string, std::string> kDgcToArtbyte = {
+    {"DL1YFq6WDUGvmx6tkrv6QHGws6HBBMTzpa", "CXLLHcVvo7MB95pii2FTS2jNc5mHge7GcS"},
+    {"36j4NfKv6Akva9amjWrLG6MuSQym1GuEmm", "bHmK9MAxtbq1zpjhh5Vq488qnmbDrx5NpU"},
+    {"digitalcoin1qvyq0cc6rahyvsazfdje0twl7ez82ndmurjejyf", "artbyte1qvyq0cc6rahyvsazfdje0twl7ez82ndmuwhavej"},
+    {"digitalcoin1qyucykdlhp62tezs0hagqury402qwhk589q80tqs5myh3rxq34nwqxmtcdu", "artbyte1qyucykdlhp62tezs0hagqury402qwhk589q80tqs5myh3rxq34nwq8f0y7v"},
+    {"digitalcoin1p83n3au0rjylefxq2nc2xh2y4jzz4pm6zxj4mw5pagdjjr2a9f36stl5uj7", "artbyte1p83n3au0rjylefxq2nc2xh2y4jzz4pm6zxj4mw5pagdjjr2a9f36s2dsqpw"},
+    {"digitalcoin1z2rks2dmz2f", "artbyte1z2rks0tttca"},
+    {"DKsRfNmRSAsP2bmXMbYrBxs2R2YGBJVi19", "CXCDhAAr1owdPjVMJktDDiKTA22NkP5TNg"},
+    {"3BZECeAH8gSKkjrTx8PwMrNQBLG18yHpvf", "bNbUyL1Kw7WRBR1Puh3S9t9LXgsU4Rkhu8"},
+    {"digitalcoin1qhxt04s5xnpy0kxw4x99n5hpdf5pmtzpqw7e5r0", "artbyte1qhxt04s5xnpy0kxw4x99n5hpdf5pmtzpqrma275"},
+    {"digitalcoin1qgc9ljrvdf2e0zg9rmmq86xklqwfys7r6wptjlacdgrcdc7sa6ggqdc9v8t", "artbyte1qgc9ljrvdf2e0zg9rmmq86xklqwfys7r6wptjlacdgrcdc7sa6ggqv2ps5m"},
+    {"5JuW2AMDYu4xVwRG9DZW18VbzQrGcd5RCgb99sS6ehJsNQXu5b9", "69W7Rxa1rXycsSwtoi5Ur9UxtGFDsE9JsfMqFcdWW5UZhzxwohC"},
+    {"L5nJeqKmpHp4P7F8ZYyjwc5a7P4d8EabuGAzfGJk7yC1BJyzNaEd", "PnH4wsLGC8iVk3aLPSr4qxSkLF5vzhMmyJkFecy7Pw2oDazeAHST"},
+    {"5HsL2nZuEebU5nM3RxNVQD9GcAnvNMahqQskf4fkqHe54zwd14e", "68TwSanhYHW8THsg6StUFE8dW2BscxebWPeSkosAgfomQbaBD3F"},
+    {"KwuVvu6hsuEMHrfFWJQV64tRrWX3QzqHH18JuAHYqYV6dqBvNKxd", "PeQGDw7CFk8nenzTLCGozRFc5NYMHTcTM3hZtWwv7WKtg79aqmB9"},
+};
 std::string PortKeyIo(std::string s)
 {
     if (std::string(CURRENT_CHAIN) == "lynx") {
         auto it = kDgcToLynx.find(s);
         if (it != kDgcToLynx.end()) return it->second;
+    }
+    if (std::string(CURRENT_CHAIN) == "artbyte") {
+        auto it = kDgcToArtbyte.find(s);
+        if (it != kDgcToArtbyte.end()) return it->second;
     }
     return s;
 }

@@ -232,10 +232,10 @@ class BitcoinTestFramework(metaclass=BitcoinTestMetaClass):
         """Update self.options with the paths of all binaries from environment variables or their default values"""
 
         binaries = {
-            "bitcoind": ("bitcoind", "BITCOIND"),
-            "digitalcoin-cli": ("bitcoincli", "BITCOINCLI"),
-            "lynx-util": ("bitcoinutil", "BITCOINUTIL"),
-            "lynx-wallet": ("bitcoinwallet", "BITCOINWALLET"),
+            "artbyted": ("bitcoind", "BITCOIND"),
+            "artbyte-cli": ("bitcoincli", "BITCOINCLI"),
+            "artbyte-util": ("bitcoinutil", "BITCOINUTIL"),
+            "artbyte-wallet": ("bitcoinwallet", "BITCOINWALLET"),
         }
         for binary, [attribute_name, env_variable_name] in binaries.items():
             default_filename = os.path.join(

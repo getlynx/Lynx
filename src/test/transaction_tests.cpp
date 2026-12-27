@@ -184,7 +184,7 @@ std::set<unsigned int> ExcludeIndividualFlags(unsigned int flags)
     return flags_combos;
 }
 
-BOOST_FIXTURE_TEST_SUITE(transaction_tests, BasicTestingSetup)
+BOOST_FIXTURE_TEST_SUITE(transaction_tests, NativeEraTestingSetup)
 
 BOOST_AUTO_TEST_CASE(tx_valid)
 {

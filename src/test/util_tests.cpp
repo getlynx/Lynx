@@ -1621,7 +1621,16 @@ BOOST_AUTO_TEST_CASE(message_verify)
     // Addresses are the same key hashes re-encoded under the active chain's base58
     // prefixes (digitalcoin vs lynx); signatures are over the message, so they are chain-agnostic.
     auto A = [](const char* dgc, const char* lynx) -> std::string {
-        return std::string(CURRENT_CHAIN) == "lynx" ? lynx : dgc;
+        const std::string c(CURRENT_CHAIN);
+        if (c == "lynx") return lynx;
+        if (c == "artbyte") {
+            const std::string d(dgc);
+            if (d == "3B5fQsEXEaV8v6U3ejYc8XaKXAkyQj2MjV") return "bN7vBZ5a31ZELmcycJC6vZMFsXNSHNzVWU";
+            if (d == "DPygj5HcNf4iJTZoo5ZLkyz9ctDE7BFjZB") return "CbJUkrh2xJ8xfbHdkEthnjSaMshLgPiZdp";
+            if (d == "D9LXVWacjEAqsWLXrsmrUFoWc8MdPuYuMP") return "CLfKXHz3JsF6Ee4Mp37DW1FwM7qk1SaeC6";
+            if (d == "D59i83rM7ZRJuooXwR7Wvca9LuCyx9nAHB") return "CGUW9qFmhCVZGwXMtaSsxN2a5th6XaH9TL";
+        }
+        return dgc;
     };
     BOOST_CHECK_EQUAL(
         MessageVerify(

@@ -50,6 +50,35 @@ const std::map<std::string, std::string> kWifDgcToLynx = {
     {"L5edQjFtnkcf5UWURn6UuuoFrabgDQUHdheKCziwN42aLwS3KizU", "Sjk18zUNffqqvm73KBrfjk4B48e2nEfzxagBPSKCTawc1qNCo3m4"},
 };
 
+// Same WIF keys re-encoded under artbyte's secret prefix (153).
+const std::map<std::string, std::string> kWifDgcToArtbyte = {
+    {"5KYZdUEo39z3FPrtuX2QbbwGnNP5zTd7yyr2SC1j299sBCnWjss", "6A9B3GTbLnthcuPXa1YPScvdgDn3F4h1exciXwD8sXKZWpXiz2p"},
+    {"KwGNz6YCCQtYvFzMtrC6D3tKTKdBBboMrLTsjr2NYVBwapCkn7Mr", "Pdm9H8YgaFnzHCKZik4R7QFVgBeV44aXvP38jCgjpT2jd6ABpNHS"},
+    {"KwsfyHKRUTZPQtysN7M3tZ4GXTnuov5XRgjdF2XCG8faAPmFruRF", "PeNSGKKurJTpmqK5C1DNnuRSkKpDgNrhVjJtEPBZY6WNCfh8kS7x"},
+    {"Kx9HCDjGiwFcgVNhTrS5z5NeZdD6veeam61eDxLDCkGWujvL4Gnn", "Pee3VFjm6nA43RhuHkJQtRjpnVEQo7Rkq8auDJzaUi7Jx1rs2yXc"},
+    {"KxDCNSST75HFPaW5QKpzHtAyaCQC7p9Vo3FYfi2u4dXD1vgMiboK", "PehxfUSwUvBgkWqHEDhKCEY9o4RVzGvfs5pof4hGLbN14CiGncUe"},
+    {"KxogYhiNfwxuswvXV66eFyKcCpm7dZ7TqHVqujHAVUjJxyivxQ9X", "PfJSqjis3nsMEtFjJyxyAKgnRgnRW1tduL56u5wXmSa71FifQ1n5"},
+    {"KyBXTPy4T7YG4q9tcAM3LkvfRpD1ybHMvcJ2ehaWXaSqeGUxEdkP", "PfgHkRyYpxShRmV6S4DNF7HqegEKr44XzesHe4EsoYHdgYV7m3NA"},
+    {"KyLPZdwY4td98bKkXqEXTEBX3vwEYTQo1yyLjX2jKXA63GBpmSjv", "Pfq9rfx2SjXaVXexMj6rMaYhGnxYQvBy62Ybish6bUzt5YBJZAhs"},
+    {"KyjHo36dWkYhimKmVVmQTq3gERv3pnqA4xFCpvUgbGDJad7eS8WE", "PgE46577tbT95heyKPdjNBQrTHwMhFcL8zpTpH93sE46cu65jcJP"},
+    {"Kyjtp5858xL7JfeV4PNRCKy2t6XvgqNNepArGY9F9F1SSPqNEMs3", "PgEf778ZWoEYfbygtHEk6gLD6xZEZJ9Yirk7FtocRCrEUfoRiWPD"},
+    {"KzCUbGhN9LJhdeFfL9zQgTJMjqxdBKEekRGZX24hXdgCNCijkkap", "PghEtJhrXBD8zaasA3rjaofXxhyw3n1ppTqpWNj4obWzQUghv62m"},
+    {"KzF8UWFcEC7BYTq8Go1xVimMkDmyNYVmXV5PV7RuDicvAocoPB8i", "PgjtmYG6c31cuQAL6gtHQ58Xy5oHF1GwbXeeUU6GVgTiD5ebmDd9"},
+    {"KzJDe9iwJRPtKP2F2AoN6zBgzS7uiuAwhWCfGdNeYJ3PC1HNJ8M8", "PgnywBjRgGJKgKMSr4fh1LYsDJ9DbMx7mYmvFz31pFtBEHFuKDDH"},
+    {"KzRedjSwMggebB3VufhbzpYJnvHfHe9kPJSjCU5QpJdAW3NSZxYS", "PgvQvmTRjXb5x7NhjZZvuAuV1nJyA6vvTM1zBpjn6GTxYKRzZkrd"},
+    {"KzgpMBwwsDLwkaC5UrmBgCYaBD2WgZ7PBoGYXR8KT7gCA9UTN5a3", "PhBaeDxSF4FP7WXHJkdWaYukQ53pZ1tZFqqoWmngj5WzCRVwzCzQ"},
+    {"KzoAz5CanayRKex3fSLQ2BwJpN7U52gZvxMyk78nDMHuqrUxuSJy", "PhHwH7D5ARsrgbHFVLCivYJV3E8mwVTjzzwEjTo9VK8ht8U1RaQf"},
+    {"L1okJGHGn1kFjdXHKxXjwVVtmCMR2JA5QsbKCSpSb7ReQjezKeoD", "PiJWbJHm9reh6ZrV9rQ4qqs4z4NitkwFUvAaBoUos5GST1eaK5J5"},
+    {"L1xbHrxynrqLKkoYc4qtoQPx6uy5qYXR5ZDYVYBSRmCV5piU3JG9", "PiTMatyUAhjmgh8kRxiDhkm8KmzPi1Jb9bnoUtqohj3H86kwqFe4"},
+    {"L2BUNduTSyZwZjwNHynQTF14mv2uz2NRq5n5sYWTb4FkkmqgEE9f", "PigEffuwppUNvgGa7sejMbNEzn4DrV9bu8MLruAps26Yo3mrznMo"},
+    {"L2D4RLHPiHBidkHS8ftx11jJk1hGFELvxh8LoxNQheaGT58dKenW", "PihpiNHt6869zgcdxZmGuN6Uxsia7h872jhboK2mycR4VMBJSC2B"},
+    {"L3nHUboKG2w4VSJ5jYZ5CBM97oeK6YuKvfZxrefdShECcjEYKMWZ", "PkH3mdoodsqVrNdHZSRQ6XiKLffcy1gVzi9Dr1Kzif4zf1B9GkcA"},
+    {"L4gM1FBdyHNpkzsFh9ipnofLhpZRp2mwobpeULy1a6dBTvw8Ywtd", "PmB7JHC8M8HG7wCTX3b9hA2WvgajgVZ7sePuThdNr4TyWCtf5uk7"},
+    {"L4o2kDvXXDRH2VS9uBnouScLduWt4dZnM25se7kvEjJeQ285en2A", "PmHo3Fw1u4KiPRmMj5f8onyWrmYBw6LxR4f8dURHWh9SSJ3ufRpw"},
+    {"L4rK1yDtCWekvXuE6oXD9jCYfFNV2cWRpVuPLBcCU2z8TrisoyY1", "PmM5K1ENaMZCHUERvhPY45Zit7Pnu5HbtYUeKYGZjzpvW8kv9m9R"},
+    {"L5edQjFtnkcf5UWURn6UuuoFrabgDQUHdheKCziwN42aLwS3KizU", "Pn9PhmGPAbX6SQqgFfxopGAS5Scz5sFThkDaCMPJe1sNPDMXs5x3"},
+};
+
 std::string PortDesc(std::string s)
 {
     if (std::string(CURRENT_CHAIN) == "lynx") {
@@ -58,6 +87,15 @@ std::string PortDesc(std::string s)
             while ((pos = s.find(dgc, pos)) != std::string::npos) {
                 s.replace(pos, dgc.size(), lynx);
                 pos += lynx.size();
+            }
+        }
+    }
+    if (std::string(CURRENT_CHAIN) == "artbyte") {
+        for (const auto& [dgc, aby] : kWifDgcToArtbyte) {
+            size_t pos = 0;
+            while ((pos = s.find(dgc, pos)) != std::string::npos) {
+                s.replace(pos, dgc.size(), aby);
+                pos += aby.size();
             }
         }
     }

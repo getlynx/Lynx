@@ -11,6 +11,9 @@
 
 #include <boost/test/unit_test.hpp>
 
+extern thread_local int g_currentValidatingBlockHeight;
+extern int g_infiniloopTransitionHeight;
+
 BOOST_AUTO_TEST_SUITE(hash_tests)
 
 BOOST_AUTO_TEST_CASE(murmurhash3)
@@ -80,6 +83,11 @@ uint64_t siphash_4_2_testvec[] = {
 
 BOOST_AUTO_TEST_CASE(siphash)
 {
+    // artbyte: this case serializes a native-format CMutableTransaction; force the NATIVE era
+    // so the compiled serializer omits nTime (restored on scope exit).
+    struct NativeEra { int s; ~NativeEra() { ::g_currentValidatingBlockHeight = s; } } native_era{::g_currentValidatingBlockHeight};
+    ::g_currentValidatingBlockHeight = ::g_infiniloopTransitionHeight + 1;
+
     CSipHasher hasher(0x0706050403020100ULL, 0x0F0E0D0C0B0A0908ULL);
     BOOST_CHECK_EQUAL(hasher.Finalize(),  0x726fdb47dd0e0e31ull);
     static const unsigned char t0[1] = {0};

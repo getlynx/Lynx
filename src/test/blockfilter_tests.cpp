@@ -14,6 +14,9 @@
 
 #include <boost/test/unit_test.hpp>
 
+extern thread_local int g_currentValidatingBlockHeight;
+extern int g_infiniloopTransitionHeight;
+
 BOOST_AUTO_TEST_SUITE(blockfilter_tests)
 
 BOOST_AUTO_TEST_CASE(gcsfilter_test)
@@ -127,6 +130,11 @@ BOOST_AUTO_TEST_CASE(blockfilter_basic_test)
 
 BOOST_AUTO_TEST_CASE(blockfilters_json_test)
 {
+    // artbyte: the fixture blocks are native-format hex; force the NATIVE era so the txs
+    // deserialize without nTime (restored on scope exit).
+    struct NativeEra { int s; ~NativeEra() { ::g_currentValidatingBlockHeight = s; } } native_era{::g_currentValidatingBlockHeight};
+    ::g_currentValidatingBlockHeight = ::g_infiniloopTransitionHeight + 1;
+
     UniValue json;
     std::string json_data(json_tests::blockfilters,
                           json_tests::blockfilters + sizeof(json_tests::blockfilters));

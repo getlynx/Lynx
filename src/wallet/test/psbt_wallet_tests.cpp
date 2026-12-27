@@ -11,6 +11,9 @@
 #include <test/util/setup_common.h>
 #include <wallet/test/wallet_test_fixture.h>
 
+extern thread_local int g_currentValidatingBlockHeight;
+extern int g_infiniloopTransitionHeight;
+
 namespace wallet {
 BOOST_FIXTURE_TEST_SUITE(psbt_wallet_tests, WalletTestingSetup)
 
@@ -28,6 +31,11 @@ static void import_descriptor(CWallet& wallet, const std::string& descriptor)
 
 BOOST_AUTO_TEST_CASE(psbt_updater_test)
 {
+    // artbyte: the PSBT fixture embeds a native-format tx; force the NATIVE era so it
+    // deserializes without nTime (restored on scope exit).
+    struct NativeEra { int s; ~NativeEra() { ::g_currentValidatingBlockHeight = s; } } native_era{::g_currentValidatingBlockHeight};
+    ::g_currentValidatingBlockHeight = ::g_infiniloopTransitionHeight + 1;
+
     LOCK(m_wallet.cs_wallet);
     m_wallet.SetWalletFlag(WALLET_FLAG_DESCRIPTORS);
 

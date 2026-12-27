@@ -22,7 +22,7 @@
 
 #include <boost/test/unit_test.hpp>
 
-BOOST_FIXTURE_TEST_SUITE(bloom_tests, BasicTestingSetup)
+BOOST_FIXTURE_TEST_SUITE(bloom_tests, NativeEraTestingSetup)
 
 BOOST_AUTO_TEST_CASE(bloom_create_insert_serialize)
 {
@@ -81,6 +81,8 @@ BOOST_AUTO_TEST_CASE(bloom_create_insert_key)
     // Same key, re-encoded under the active chain's secret prefix (digitalcoin 128 / lynx 173).
     std::string strSecret = std::string(CURRENT_CHAIN) == "lynx"
         ? "6q9WdDNAvV6WnrrSBuCPxqeGtAUQqdLKzVKyGwWXHtNu7QH7Hek"
+        : std::string(CURRENT_CHAIN) == "artbyte"
+        ? "6AGd6aPXsyZz6TEL4JnQtRenZtA3qYUpFhupPwkbQnF9EwhVZM7"
         : "5Kg1gnAjaLfKiwhhPpGS3QfRg2m6awQvaj98JCZBZQ5SuS2F15C";
     CKey key = DecodeSecret(strSecret);
     CPubKey pubkey = key.GetPubKey();

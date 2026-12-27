@@ -389,6 +389,8 @@ BOOST_AUTO_TEST_CASE(script_standard_taproot_builder)
     // Taproot bech32m address is chain-specific (hrp folds into the checksum); selected by CURRENT_CHAIN.
     BOOST_CHECK_EQUAL(EncodeDestination(builder.GetOutput()), std::string(CURRENT_CHAIN) == "lynx"
         ? "lynx1pj6gaw944fy0xpmzzu45ugqde4rz7mqj5kj0tg8kmr5f0pjq8vnaqer7cvm"
+        : std::string(CURRENT_CHAIN) == "artbyte"
+        ? "artbyte1pj6gaw944fy0xpmzzu45ugqde4rz7mqj5kj0tg8kmr5f0pjq8vnaqcm3q6t"
         : "digitalcoin1pj6gaw944fy0xpmzzu45ugqde4rz7mqj5kj0tg8kmr5f0pjq8vnaqef4ufm");
 }
 
@@ -412,7 +414,17 @@ BOOST_AUTO_TEST_CASE(bip341_spk_test_vectors)
         "lynx1pjxmy65eywgafs5tsunw95ruycpqcqnev6ynxp7jaasylcgtcxczst5u6wm",
         "lynx1pw5tf7sqp4f50zka7629jrr036znzew70zxyvvej3zrpf8jg8hqcspr3j2m",
     };
+    static const std::vector<std::string> artbyte_bip350 = {
+        "artbyte1p2wsldez5mud2yam29q22wgfh9439spgduvct83k3pm50fcxa5dpsy64xsx",
+        "artbyte1pz37fc4cn9ah8anwm4xqqhvxygjf9rjf2resrw8h8w4tmvcs0863sd4m84g",
+        "artbyte1punvppl2stp38f7kwv2u2spltjuvuaayuqsthe34hd2dyy5w4g58qsk7w6x",
+        "artbyte1pwyjywgrd0ffr3tx8laflh6228dj98xkjj8rum0zfpd6h0e930h6sdlys3f",
+        "artbyte1pwl3s54fzmk0cjnpl3w9af39je7pv5ldg504x5guk2hpecpg2kgsqdljcqj",
+        "artbyte1pjxmy65eywgafs5tsunw95ruycpqcqnev6ynxp7jaasylcgtcxczs2vnzct",
+        "artbyte1pw5tf7sqp4f50zka7629jrr036znzew70zxyvvej3zrpf8jg8hqcsqm72ut",
+    };
     const bool port_lynx = std::string(CURRENT_CHAIN) == "lynx";
+    const bool port_artbyte = std::string(CURRENT_CHAIN) == "artbyte";
     size_t vi = 0;
 
     for (const auto& vec : vectors.getValues()) {
@@ -435,7 +447,10 @@ BOOST_AUTO_TEST_CASE(bip341_spk_test_vectors)
         spktest.Finalize(XOnlyPubKey(ParseHex(vec["given"]["internalPubkey"].get_str())));
         BOOST_CHECK_EQUAL(HexStr(GetScriptForDestination(spktest.GetOutput())), vec["expected"]["scriptPubKey"].get_str());
         const std::string exp_addr = (port_lynx && vi < lynx_bip350.size())
-            ? lynx_bip350[vi] : vec["expected"]["bip350Address"].get_str();
+            ? lynx_bip350[vi]
+            : (port_artbyte && vi < artbyte_bip350.size())
+            ? artbyte_bip350[vi]
+            : vec["expected"]["bip350Address"].get_str();
         ++vi;
         BOOST_CHECK_EQUAL(EncodeDestination(spktest.GetOutput()), exp_addr);
         auto spend_data = spktest.GetSpendData();

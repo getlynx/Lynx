@@ -199,12 +199,13 @@ BOOST_AUTO_TEST_CASE(rpc_rawsign)
     // P2SH output addr (same redeemScript hash) + privkeys, re-encoded under the active
     // chain's base58 prefixes (digitalcoin script=5/secret=128, lynx script=22/secret=173).
     const bool is_lynx = std::string(CURRENT_CHAIN) == "lynx";
-    std::string outaddr = is_lynx ? "A8aRNzQnSFcgn2iXd7CzkbRHu9raZFHSkT" : "3HqAe9LtNBjnsfM4CyYaWTnvCaUYT7v4oZ";
+    const bool is_artbyte = std::string(CURRENT_CHAIN) == "artbyte";
+    std::string outaddr = is_lynx ? "A8aRNzQnSFcgn2iXd7CzkbRHu9raZFHSkT" : is_artbyte ? "bUsRQqBwAcotJLVzAYC5JVZrYw61H6dZh1" : "3HqAe9LtNBjnsfM4CyYaWTnvCaUYT7v4oZ";
     r = CallRPC(std::string("createrawtransaction ")+prevout+" "+
       "{\""+outaddr+"\":11}");
     std::string notsigned = r.get_str();
-    std::string privkey1 = is_lynx ? "\"Sexuhs2dcSKFENFKQR5fnFf2LrkEikCDSDqisNpMBEztB45V9Foy\"" : "\"KzsXybp9jX64P5ekX1KUxRQ79Jht9uzW7LorgwE65i5rWACL6LQe\"";
-    std::string privkey2 = is_lynx ? "\"Sdo1PLZPCNf8uyEf3PMM1hyPN4mqz9GEbqCBvTqfSLwKQAJrhkZq\"" : "\"Kyhdf5LuKTRx4ge69ybABsiUAWjVRK4XGxAKk2FQLp2HjGMy87Z4\"";
+    std::string privkey1 = is_lynx ? "\"Sexuhs2dcSKFENFKQR5fnFf2LrkEikCDSDqisNpMBEztB45V9Foy\"" : is_artbyte ? "\"PhNJGdpe7MzVk1yxLuBormmHNAjC2NmgBPP7gHtTMfveYS9D3VRV\"" : "\"KzsXybp9jX64P5ekX1KUxRQ79Jht9uzW7LorgwE65i5rWACL6LQe\"";
+    std::string privkey2 = is_lynx ? "\"Sdo1PLZPCNf8uyEf3PMM1hyPN4mqz9GEbqCBvTqfSLwKQAJrhkZq\"" : is_artbyte ? "\"PgCPx7MPhJLPRcyHysTV6E5ePNkoHmqhLzjajNumcms5mYJySduV\"" : "\"Kyhdf5LuKTRx4ge69ybABsiUAWjVRK4XGxAKk2FQLp2HjGMy87Z4\"";
     r = CallRPC(std::string("signrawtransactionwithkey ")+notsigned+" [] "+prevout);
     BOOST_CHECK(r.get_obj().find_value("complete").get_bool() == false);
     r = CallRPC(std::string("signrawtransactionwithkey ")+notsigned+" ["+privkey1+","+privkey2+"] "+prevout);

@@ -84,6 +84,29 @@ struct BasicTestingSetup {
     ArgsManager m_args;
 };
 
+/** BasicTestingSetup that forces the compiled tx serializer into the NATIVE
+ * (no-nTime) era for the duration of the test. artbyte/infiniloop carry nTime
+ * in the tx wire below the transition height; suites holding fixed native-format
+ * tx vectors use this so those vectors deserialize correctly, without touching the
+ * real validating height that consensus-era tests (pow/versionbits/blockmanager)
+ * depend on. The previous height is restored on teardown. Inert on lynx/digitalcoin. */
+struct NativeEraTestingSetup : public BasicTestingSetup {
+    int m_saved_height;
+    explicit NativeEraTestingSetup(const ChainType chainType = ChainType::MAIN, const std::vector<const char*>& extra_args = {})
+        : BasicTestingSetup{chainType, extra_args}
+    {
+        extern thread_local int g_currentValidatingBlockHeight;
+        extern int g_infiniloopTransitionHeight;
+        m_saved_height = g_currentValidatingBlockHeight;
+        g_currentValidatingBlockHeight = g_infiniloopTransitionHeight + 1;
+    }
+    ~NativeEraTestingSetup()
+    {
+        extern thread_local int g_currentValidatingBlockHeight;
+        g_currentValidatingBlockHeight = m_saved_height;
+    }
+};
+
 /** Testing setup that performs all steps up until right before
  * ChainstateManager gets initialized. Meant for testing ChainstateManager
  * initialization behaviour.
