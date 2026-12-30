@@ -1313,6 +1313,15 @@ void ThreadImport(ChainstateManager& chainman, std::vector<fs::path> vImportFile
 
         // -reindex
         if (fReindex) {
+            // Seed the genesis block into the index before scanning the block files. The
+            // scan re-accepts each block via AcceptBlock/CheckTransaction; the genesis is
+            // added here via LoadGenesisBlock (the same path normal startup uses, which
+            // does not re-run CheckTransaction), so the scan finds it already present and
+            // skips re-accepting it. Without this, an assimilated chain whose genesis
+            // coinbase carries a long message (scriptSig > 100 bytes) fails the coinbase
+            // length check during reindex, invalidating the genesis and orphaning the
+            // whole chain. No-op once the genesis is present; mirrors the call below.
+            chainman.ActiveChainstate().LoadGenesisBlock();
             int nFile = 0;
             // Map of disk positions for blocks with unknown parent (only used for reindex);
             // parent hash -> child disk position, multiple children can have the same parent.
